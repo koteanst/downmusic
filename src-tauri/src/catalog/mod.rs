@@ -283,3 +283,14 @@ pub fn network_error(error: reqwest::Error) -> String {
     }
     "Не удалось связаться с Jamendo. Проверьте подключение и повторите попытку.".into()
 }
+
+#[tauri::command]
+pub async fn search(
+    catalog: tauri::State<'_, Catalog>,
+    client_id: String,
+    query: String,
+    offset: u32,
+    lossless: bool,
+) -> Result<Page, String> {
+    catalog.search(&client_id, &query, offset, lossless).await
+}

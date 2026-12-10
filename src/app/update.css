@@ -1,0 +1,15 @@
+.update-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.update-bar details { min-width: 0; }
+.update-bar summary { cursor: pointer; }
+.update-bar details p {
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

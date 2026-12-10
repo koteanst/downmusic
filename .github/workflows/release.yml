@@ -19,24 +19,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Check release version
-        shell: pwsh
-        run: |
-          $tauri = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
-          $npm = Get-Content package.json -Raw | ConvertFrom-Json
-          $cargo = Get-Content src-tauri/Cargo.toml -Raw
-          if ($cargo -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
-            throw 'Cargo package version is missing.'
-          }
-          if ($env:GITHUB_REF_NAME -cne "v$($tauri.version)" -or
-              $npm.version -cne $tauri.version -or $Matches[1] -cne $tauri.version) {
-            throw 'The Git tag, Tauri, npm and Cargo versions must match.'
-          }
+      - name: Validate release notes and configure updater
+        run: node scripts/release.mjs prepare
+        env:
+          DOWNMUSIC_UPDATER_PUBLIC_KEY: ${{ vars.DOWNMUSIC_UPDATER_PUBLIC_KEY }}
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal
       - run: npm ci
@@ -45,20 +37,34 @@ jobs:
       - name: Save portable executable
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Path artifacts
-          Copy-Item src-tauri/target/release/downmusic.exe "artifacts/Downmusic_${env:GITHUB_REF_NAME}_x64_portable.exe"
-      - name: Build NSIS installer
-        run: npm run build:windows
-      - name: Save NSIS installer
+          New-Item -ItemType Directory -Path artifacts/release
+          Copy-Item src-tauri/target/release/downmusic.exe "artifacts/release/Downmusic_${env:GITHUB_REF_NAME}_x64_portable.exe"
+      - name: Build and sign NSIS installer
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY -or -not $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) {
+            throw 'Configure both Tauri signing secrets in GitHub Actions.'
+          }
+          .\node_modules\.bin\tauri.cmd build --config artifacts/tauri.release.json -- --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Stage signed installer and update manifest
         shell: pwsh
         run: |
           $installers = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -File)
           if ($installers.Count -ne 1) { throw 'Expected exactly one NSIS installer.' }
-          Copy-Item -LiteralPath $installers[0].FullName -Destination artifacts
+          $installer = $installers[0].FullName
+          Copy-Item -LiteralPath $installer, "${installer}.sig" -Destination artifacts/release
+          node scripts/release.mjs manifest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
         with:
           name: windows-release
-          path: artifacts/*.exe
+          path: |
+            artifacts/release/*
+            artifacts/release-notes.md
           if-no-files-found: error
 
   draft-release:
@@ -76,15 +82,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = @(Get-ChildItem artifacts -File -Filter '*.exe' | ForEach-Object FullName)
-          if ($files.Count -ne 2) { throw 'Expected the portable executable and installer.' }
+          $files = @(Get-ChildItem artifacts/release -File | ForEach-Object FullName)
+          if ($files.Count -ne 4) { throw 'Expected the portable EXE, signed installer, signature and manifest.' }
           $tag = $env:GITHUB_REF_NAME
           $repo = $env:GITHUB_REPOSITORY
+          $notes = 'artifacts/release-notes.md'
           $isDraft = gh release view $tag --repo $repo --json isDraft --jq .isDraft 2>$null
           if ($LASTEXITCODE -eq 0) {
             if ($isDraft -cne 'true') { throw 'This tag already has a published release.' }
+            gh release edit $tag --repo $repo --notes-file $notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             gh release upload $tag @files --repo $repo --clobber
           } else {
-            gh release create $tag @files --repo $repo --verify-tag --draft --generate-notes
+            gh release create $tag @files --repo $repo --verify-tag --draft --title "Downmusic $tag" --notes-file $notes
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

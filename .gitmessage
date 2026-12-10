@@ -1,0 +1,13 @@
+# <type>(<scope>): <imperative summary in English>
+# Types: feat, fix, refactor, perf, test, docs, style, build, ci, chore, revert.
+
+Why
+# Explain why the change is needed.
+
+Changes
+# Describe the behavior or structure that changes.
+
+Validation
+# Record the checks and outcomes. Include pending verification when relevant.
+
+# Optional trailers: Refs: #123 / BREAKING CHANGE: migration instructions.

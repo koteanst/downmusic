@@ -31,8 +31,11 @@ npm run tauri dev
 
 Чтобы собрать переносимый файл из исходников, выполните `npm ci` и `npm run build:portable`. Готовый файл находится в `src-tauri/target/release/downmusic.exe`. Отдельная команда `npm run build:windows` создаёт установщик NSIS.
 
-## Сборки на GitHub
+## Сборки и автообновления
 
-- **Windows CI** проверяет форматирование Rust, собирает Tauri и сохраняет переносимый EXE в артефактах запуска. Запускается при push в `main`, в pull request и вручную через Actions.
-- **Windows release** запускается по тегу `vX.Y.Z`. Версия должна совпадать в `package.json`, `src-tauri/Cargo.toml` и `src-tauri/tauri.conf.json`. Workflow создаёт черновик GitHub Release с переносимым EXE и установщиком. Черновик можно опубликовать через интерфейс GitHub.
-- Автообновление потребует настройки конечного URL GitHub Release, публичного ключа в приложении и подписи релизных файлов. Закрытый ключ передаётся через GitHub Actions Secrets. [Руководство по Tauri Updater](https://v2.tauri.app/plugin/updater/)
+- **Windows CI** проверяет сообщения коммитов и форматирование Rust, собирает переносимый EXE и сохраняет его как артефакт запуска.
+- **Windows release** запускается по аннотированному тегу `vX.Y.Z`, сверяет его описание с `CHANGELOG.md` и готовит черновик с переносимым EXE, подписанным установщиком NSIS, подписью и `latest.json`.
+- Подписанная установленная версия проверяет GitHub Releases при запуске. Установка обновления начинается по кнопке. Портативную сборку можно заменить свежим EXE.
+- GitHub Actions использует `DOWNMUSIC_UPDATER_PUBLIC_KEY` как переменную, а `TAURI_SIGNING_PRIVATE_KEY` и `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` как секреты репозитория. [Tauri Updater](https://v2.tauri.app/plugin/updater/)
+
+Правила структуры проекта, коммитов и тегов описаны в [AGENTS.md](AGENTS.md), история изменений находится в [CHANGELOG.md](CHANGELOG.md).
