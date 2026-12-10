@@ -1,0 +1,22 @@
+# Build output and dependencies
+/node_modules/
+/dist/
+/artifacts/
+/src-tauri/target/
+/src-tauri/gen/
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.local
+*.key
+*.pem
+*.pfx
+*.p12
+*.mobileprovision
+
+# Logs and desktop metadata
+*.log
+.DS_Store
+Thumbs.db
