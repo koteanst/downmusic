@@ -34,7 +34,7 @@ Copy the applicable sections into `CHANGELOG.md`. Describe the observable change
 Use the release notes file to annotate the tag.
 
 ```powershell
-git tag -a vX.Y.Z -F artifacts/release-notes.md
+git tag -a vX.Y.Z --cleanup=verbatim -F artifacts/release-notes.md
 git push origin refs/tags/vX.Y.Z
 ```
 
