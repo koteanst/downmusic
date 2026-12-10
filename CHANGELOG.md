@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.2] - 2026-12-10
+
+### Added
+
+- Publish the first signed Windows x64 release. Installed copies check GitHub Releases at startup and offer installation with the release notes shown in the app.
+- Include a standalone Windows executable for quick testing and an NSIS installer for joining the update channel.
+
+### Fixed
+
+- Include the JSON dependency required for Tauri to compile the updater configuration into the signed Windows installer. The 0.1.1 tag records the initial implementation and has no published installer.
+
+### Changed
+
+- Include the catalog, library, and update module layout introduced in 0.1.1, plus the English Git commit convention and detailed release templates.
+
+### Upgrade
+
+- Install the signed NSIS package from this release to receive future updates in the app. Replace portable and 0.1.0 builds by downloading the appropriate file from GitHub Releases.
+- The update prompt is available when downloads are idle. Windows closes the running app during installation.
+
 ## [0.1.1] - 2026-12-10
 
 ### Added
