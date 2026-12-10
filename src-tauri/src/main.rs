@@ -9,10 +9,27 @@ use catalog::Catalog;
 fn main() {
     tauri::Builder::default()
         .manage(Catalog::new())
+        .manage(catalog::spotify::SpotifySession::default())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            if app.config().plugins.0.contains_key("updater") {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             catalog::search,
+            catalog::musicbrainz::musicbrainz_search,
+            catalog::spotify::spotify_login,
+            catalog::spotify::spotify_search,
+            catalog::spotify::spotify_playlist,
+            catalog::spotify::open_music_link,
+            library::index::browse_library,
+            library::index::analyze_track,
+            library::index::collection_folder,
+            library::export::export_tracks,
+            library::engines::download_with_engine,
             library::download_batch,
             library::export_playlist,
             updates::update_channel_configured

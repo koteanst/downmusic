@@ -61,3 +61,28 @@ progress { accent-color: var(--green); }
   .layout { grid-template-columns: 1fr; }
   aside { grid-row: 1; }
 }
+
+.control-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.control-row > input { flex: 1 1 220px; width: auto; }
+.control-row > .field { flex: 1 1 200px; }
+.app-toolbar { justify-content: space-between; margin-bottom: 14px; }
+.app-toolbar > .folder { max-width: 46%; }
+.workspace-panel { display: grid; gap: 12px; padding: 18px; }
+select, textarea { font: inherit; color: inherit; background: #111614; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+textarea { resize: vertical; }
+button[aria-pressed="true"] { background: var(--green); color: #13200e; }
+.result-table { overflow: auto; max-height: 480px; }
+.result-table th:nth-child(n+3) { width: 84px; }
+.result-table td { overflow-wrap: anywhere; }
+.link-button { min-height: 28px; padding: 2px 6px; background: none; border-color: transparent; color: var(--green); }
+.library-grid { display: grid; grid-template-columns: minmax(115px, 1fr) minmax(0, 4fr); gap: 14px; }
+.folder-list { display: flex; flex-direction: column; gap: 5px; max-height: 530px; overflow: auto; }
+.folder-list button { text-align: left; overflow-wrap: anywhere; }
+.export-options { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.export-fields { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+.playlist-heading { display: grid; gap: 5px; justify-items: start; }
+.workspace-panel .hint { margin: 0; color: var(--muted); }
+@media (max-width: 760px) {
+  .library-grid { grid-template-columns: 1fr; }
+  .folder-list { max-height: 175px; }
+}

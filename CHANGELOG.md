@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Search iTunes Store and MusicBrainz without an account and search Spotify with its official OAuth login.
+- Import accessible Spotify playlists and match their track order to local audio files.
+- Run a separately installed spotDL or streamrip executable for supported download links.
+- Browse music by folder and calculate BPM and Camelot key from local audio.
+- Export selected fields as JSON, text, CSV or TSV, and export local files in M3U8 playlists.
+
 ## [0.1.2] - 2026-12-10
 
 ### Added

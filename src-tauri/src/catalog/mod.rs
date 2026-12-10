@@ -1,3 +1,6 @@
+pub mod musicbrainz;
+pub mod spotify;
+
 use reqwest::{redirect, Client, Url};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, time::Duration};
