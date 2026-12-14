@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../diagnostics/commands";
 import { useState } from "react";
 import { ExportControls } from "../library/ExportControls";
 import { timeLabel, type TrackFields } from "../library/model";
@@ -23,18 +23,18 @@ export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => voi
   const canDownload = provider === "Spotidown";
   const [choice, setChoice] = useState("spotidown");
 
-  async function search(offset: number, text: string) {
+  async function search(offset: number, text: string, catalog = choice) {
     setPending(true);
     setMessage("");
     try {
       const page: Page =
-        choice === "spotidown"
+        catalog === "spotidown"
           ? {
               tracks: await invoke<TrackFields[]>("spotidown_search", { query: text.trim() }),
               provider: "Spotidown",
               nextOffset: null,
             }
-          : await invoke<Page>("musicbrainz_search", { query: text, offset, provider: choice });
+          : await invoke<Page>("musicbrainz_search", { query: text, offset, provider: catalog });
       if (!offset) {
         setPicked([]);
         if (!direct(text)) {
@@ -50,6 +50,12 @@ export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => voi
       if (!offset && !page.tracks.length) setMessage("Записи не найдены.");
     } catch (error) {
       setMessage(String(error));
+      if (!offset) {
+        setRows([]);
+        setPicked([]);
+        setNextOffset(null);
+        setProvider("");
+      }
     } finally {
       setPending(false);
     }
@@ -78,6 +84,7 @@ export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => voi
           value={choice}
           disabled={pending}
           onChange={(event) => {
+            setMessage("");
             setChoice(event.target.value);
             setRows([]);
             setNextOffset(null);
@@ -151,6 +158,19 @@ export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => voi
         <p className="message" role="status">
           {message}
         </p>
+      )}
+      {message && choice === "spotidown" && !pending && query.trim() && !direct(query.trim()) && (
+        <button
+          onClick={() => {
+            setChoice("apple");
+            setRows([]);
+            setPicked([]);
+            setProvider("");
+            void search(0, query, "apple");
+          }}
+        >
+          Искать в iTunes Store · только метаданные
+        </button>
       )}
       {rows.length > 0 && (
         <div className="result-table discovery-table">

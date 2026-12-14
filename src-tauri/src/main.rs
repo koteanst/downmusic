@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod catalog;
+mod diagnostics;
+use tauri::Manager;
 mod library;
 mod updates;
 
@@ -12,6 +14,14 @@ fn main() {
         .manage(catalog::spotify::SpotifySession::default())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            let journal = diagnostics::Journal::new(app.path().app_log_dir().ok());
+            journal.log(
+                diagnostics::Operation::Startup,
+                diagnostics::Outcome::Success,
+                0,
+                None,
+            );
+            app.manage(journal);
             if app.config().plugins.0.contains_key("updater") {
                 app.handle()
                     .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -19,6 +29,10 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            diagnostics::record_event,
+            diagnostics::recent_events,
+            diagnostics::clear_events,
+            diagnostics::open_logs,
             catalog::search,
             catalog::musicbrainz::musicbrainz_search,
             catalog::spotify::spotify_login,

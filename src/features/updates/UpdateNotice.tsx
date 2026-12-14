@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, observe } from "../diagnostics/commands";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { useEffect, useState } from "react";
 
@@ -18,7 +18,7 @@ export function UpdateNotice({ busy, onInstalling }: Props) {
     setChecking(true);
     setMessage("");
     try {
-      const next = await check({ timeout: 15_000 });
+      const next = await observe("check_update",()=>check({ timeout: 15_000 }));
       setUpdate(next);
       if (manual && !next) setMessage("Установлена последняя версия.");
     } catch {
@@ -42,9 +42,9 @@ export function UpdateNotice({ busy, onInstalling }: Props) {
     onInstalling(true);
     setMessage("Загрузка подписанного обновления…");
     try {
-      await update.downloadAndInstall((event) => {
+      await observe("install_update",()=>update.downloadAndInstall((event) => {
         if (event.event === "Finished") setMessage("Установка обновления…");
-      });
+      }));
       setMessage("Обновление установлено.");
       setUpdate(null);
     } catch {

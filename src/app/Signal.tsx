@@ -31,6 +31,7 @@ const icons = {
   library: "M4 4v16M9 4v16M14 5l5 14",
   spotify: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 9q6-2 12 1M7 12q5-1.6 10 .8M8 15q4-1 8 .5",
   jamendo: "M9 17V6l11-2v11M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  journal: "M5 3h14v18H5zM8 8h8M8 12h8M8 16h5",
   folder: "M3 6h7l2 2h9v12H3Z",
 };
 export function Icon({ id }: { id: keyof typeof icons }) {

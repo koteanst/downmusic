@@ -1,4 +1,5 @@
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "../features/diagnostics/commands";
+import { Journal } from "../features/diagnostics/Journal";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -12,7 +13,7 @@ import { SpotifyPanel } from "../features/catalog/SpotifyPanel";
 import { LibraryPanel } from "../features/library/LibraryPanel";
 
 import {Signal,Icon} from "./Signal";
-const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["spotify", "Spotify"], ["jamendo", "Jamendo"]] as const;
+const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["spotify", "Spotify"], ["jamendo", "Jamendo"], ["journal", "Журнал"]] as const;
 
 function duration(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -263,6 +264,7 @@ export function App() {
         </aside>
       </div>
       </div>
+    {view==="journal" && !installingUpdate && <Journal/>}
     </article></main>
   );
 }

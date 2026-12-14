@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../diagnostics/commands";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import type { LibraryIndex } from "../library/model";

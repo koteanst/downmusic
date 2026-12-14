@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- Inspect local operation results, timings and diagnostic codes in the Journal tab. Filter failures and retries, open the log folder or confirm deletion. Rotate two JSON Lines files at 512 KiB and show the latest 500 events. Do not record user input or raw exceptions.
+
+### Fixed
+
+- Wait for a visible Spotidown form, recognize POST responses with query parameters or trailing slashes, and distinguish browser, network, HTTP and parsing failures. Retry transient searches once, clear stale results and offer an explicit metadata-only search in iTunes Store.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

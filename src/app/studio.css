@@ -336,3 +336,8 @@ progress {
     transition: none !important;
   }
 }
+.rail { overflow-y:auto; }
+.journal table {min-width:630px}
+.journal th:first-child,.journal td:first-child {width:96px}
+.journal th:nth-child(3),.journal th:nth-child(4) {width:100px}
+.journal th:last-child {width:26%}

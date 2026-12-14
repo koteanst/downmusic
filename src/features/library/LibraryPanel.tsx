@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../diagnostics/commands";
 import { useEffect, useState } from "react";
 import { ExportControls } from "./ExportControls";
 import { timeLabel, type Analysis, type LibraryIndex, type LocalTrack } from "./model";

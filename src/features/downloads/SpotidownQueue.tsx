@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../diagnostics/commands";
 import { useEffect, useRef, useState } from "react";
 import type { SavedTrack } from "./model";
 import type { TrackFields } from "../library/model";
