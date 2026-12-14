@@ -2,18 +2,31 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 
-- Search Spotidown by text or Spotify link and queue tracks, albums and public playlist results. Select individual rows, stop between requests, retry unfinished rows and export successful entries in playlist order.
-- Embed the adapted MIT-licensed Spotidown runner in the desktop app. This option requires Node.js 22+ and Edge or Chrome on Windows. Public results can be incomplete. Use authorized Spotify import to enumerate accessible pages.
-- Check the returned Spotify ID, MP3 format and duration, write available tags and cover art before publishing a file, and preserve existing files. The source supplies lossy audio and can rate-limit or reject requests.
-- Show a new animated waveform, sidebar, recent searches and reduced-motion support. Read local audio bitrate and sample rate and offer both fields in exports.
+- Search by artist, title or Spotify link with Spotidown. Review covers, albums and durations, select individual results or queue the full list. Reuse or clear the last five text searches stored on this device.
+- Search iTunes Store and MusicBrainz without an account. Sign in to Spotify through the browser with PKCE to search its catalog and import every accessible page of a playlist. Review skipped entries and match local files by artist, title and duration before exporting them in playlist order.
+- Download MP3 files into named collections with the integrated [Spotidown adapter](https://github.com/ferrymehdi/spotidown). Follow progress per track, stop after the current request, retry unfinished entries while the queue is open, and export successful entries to M3U8. Repeated tracks retain their playlist positions.
+- Use separately installed spotDL for Spotify links matched on YouTube Music, or streamrip for Qobuz, TIDAL, Deezer and SoundCloud. These tools use their own configuration and account permissions.
+- Browse nested music folders, filter local tracks, inspect format, bitrate and sample rate, and estimate BPM, musical key and Camelot notation. Analysis results stay in the current session and can be exported without modifying the audio.
+- Choose fields for formatted JSON, one-track-per-line TXT, CSV and TSV exports. Save M3U8 playlists of local files for use in other players.
 
-- Search iTunes Store and MusicBrainz without an account and search Spotify with its official OAuth login.
-- Import accessible Spotify playlists and match their track order to local audio files.
-- Run a separately installed spotDL or streamrip executable for supported download links.
-- Browse music by folder and calculate BPM and Camelot key from local audio.
-- Export selected fields as JSON, text, CSV or TSV, and export local files in M3U8 playlists.
+### Changed
+
+- Open directly into music search with a new sidebar, animated waveform, track artwork and reduced-motion support. Jamendo remains available with its FLAC-only filter.
+- Validate the returned Spotify ID, audio format and duration before saving new Spotidown files. Write available metadata and cover art, report missing artwork and avoid overwriting existing tracks.
+
+### Fixed
+
+- Start portable builds without initializing an unconfigured update plugin. Installed builds continue to check the signed release channel.
+
+### Upgrade
+
+- Windows x64 users on the installed 0.1.2 build can reopen Downmusic and select **Установить 0.2.0**. For a first installation or to move from portable to the update channel, run **Downmusic_0.2.0_x64-setup.exe**. The portable EXE does not self-update.
+- Spotidown needs Node.js 22 or later in the default Windows Program Files location and Edge or Chrome installed under Program Files. It runs a separate headless browser and sends the search or Spotify link to spotidown.app. No separate Bun server is required.
+- Spotidown returns lossy MP3. Bitrate does not establish source quality. Public playlists can be incomplete, and providers may limit or reject requests. For longer playlists use the Spotify tab with your own Client ID and the redirect URI `http://127.0.0.1:17894/spotify/callback`. Availability depends on Spotify account and application access. Only download music you have permission to save.
 
 ## [0.1.2] - 2026-12-10
 
