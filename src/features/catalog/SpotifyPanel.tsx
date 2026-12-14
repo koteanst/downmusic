@@ -58,11 +58,12 @@ export function SpotifyPanel({ root, onDownload }: { root: string; onDownload: (
     }); }}>
       <input placeholder="Ссылка на плейлист Spotify" aria-label="Ссылка на плейлист Spotify" value={link} onChange={(event) => setLink(event.target.value)} disabled={!!busy} />
       <button disabled={!connected || !!busy || !link.trim()}>Импортировать список</button>
-      <button type="button" disabled={!!busy || !link.trim()} onClick={() => onDownload(link.trim(), playlist?.name)}>Передать в spotDL</button>
+      <button type="button" disabled={!!busy || !link.trim()} onClick={() => onDownload(link.trim(), playlist?.name)}>Открыть в загрузках</button>
     </form>
     {(busy || notice) && <p className="message" role="status">{notice || busy}</p>}
     {playlist && <div className="playlist-heading">
       <button className="link-button" onClick={() => void invoke("open_music_link", { link: playlist.source }).catch((error) => setNotice(String(error)))}>{playlist.name} ↗</button>
+      <button className="primary" disabled={!!busy||!playlist.tracks.some(t=>t.source)} onClick={()=>onDownload(playlist.tracks.map(t=>t.source).filter(Boolean).join("\n"),playlist.name)}>Скачать доступные треки</button>
       {playlist.description && <small>{playlist.description}</small>}
       <p className="summary">{playlist.tracks.length} треков{playlist.skipped ? " · пропущено " + playlist.skipped : ""}</p>
       <button disabled={!root || !!busy || !playlist.tracks.length} onClick={() => void run("Сопоставление…", async () => {
@@ -80,7 +81,7 @@ export function SpotifyPanel({ root, onDownload }: { root: string; onDownload: (
         <td>{timeLabel(track.duration)}</td><td>
           {local.length ? <small title={local[index]?.path}>{local[index] ? "Найден" : "Не найден"}</small> : track.source &&
             <button className="link-button" onClick={() => void invoke("open_music_link", { link: track.source }).catch((error) => setNotice(String(error)))}>Spotify ↗</button>}
-          {track.source && <button className="link-button" onClick={() => onDownload(track.source!)}>spotDL</button>}
+          {track.source && <button className="link-button" onClick={() => onDownload(track.source!)}>Скачать</button>}
         </td>
       </tr>)}</tbody>
     </table></div>}

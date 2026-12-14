@@ -14,6 +14,8 @@ pub struct AudioFields {
     pub artist: String,
     pub album: String,
     pub duration: u32,
+    pub bitrate: Option<u32>,
+    pub sample_rate: Option<u32>,
     pub genre: String,
     pub year: Option<u16>,
     pub comment: String,
@@ -120,6 +122,8 @@ fn read_track(root: &Path, path: &Path) -> Result<LocalTrack, String> {
             genre: text(tag.and_then(|tag| tag.genre())),
             comment: text(tag.and_then(|tag| tag.comment())),
             year: tag.and_then(|tag| tag.date()).map(|date| date.year),
+            bitrate: file.properties().audio_bitrate(),
+            sample_rate: file.properties().sample_rate(),
             duration: file.properties().duration().as_secs().min(u32::MAX as u64) as u32,
             bpm: tag
                 .and_then(|tag| {

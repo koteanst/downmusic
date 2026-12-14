@@ -1,4 +1,5 @@
 export type TrackFields = {
+  cover?: string;
   title: string;
   artist: string;
   album?: string;
@@ -9,6 +10,8 @@ export type TrackFields = {
   bpm?: number | null;
   camelot?: string | null;
   musicalKey?: string | null;
+  bitrate?: number;
+  sampleRate?: number;
   format?: string;
   path?: string;
   source?: string | null;

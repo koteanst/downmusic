@@ -4,6 +4,11 @@
 
 ### Added
 
+- Search Spotidown by text or Spotify link and queue tracks, albums and public playlist results. Select individual rows, stop between requests, retry unfinished rows and export successful entries in playlist order.
+- Embed the adapted MIT-licensed Spotidown runner in the desktop app. This option requires Node.js 22+ and Edge or Chrome on Windows. Public results can be incomplete. Use authorized Spotify import to enumerate accessible pages.
+- Check the returned Spotify ID, MP3 format and duration, write available tags and cover art before publishing a file, and preserve existing files. The source supplies lossy audio and can rate-limit or reject requests.
+- Show a new animated waveform, sidebar, recent searches and reduced-motion support. Read local audio bitrate and sample rate and offer both fields in exports.
+
 - Search iTunes Store and MusicBrainz without an account and search Spotify with its official OAuth login.
 - Import accessible Spotify playlists and match their track order to local audio files.
 - Run a separately installed spotDL or streamrip executable for supported download links.

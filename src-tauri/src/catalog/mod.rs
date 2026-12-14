@@ -16,6 +16,8 @@ pub struct Catalog {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Track {
+    #[serde(skip)]
+    pub source_url: Option<String>,
     pub id: String,
     pub name: String,
     pub duration: u32,

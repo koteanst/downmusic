@@ -30,6 +30,8 @@ fn main() {
             library::index::collection_folder,
             library::export::export_tracks,
             library::engines::download_with_engine,
+            library::spotidown::spotidown_search,
+            library::spotidown::spotidown_save,
             library::download_batch,
             library::export_playlist,
             updates::update_channel_configured

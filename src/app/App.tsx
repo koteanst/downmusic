@@ -11,7 +11,8 @@ import { MusicBrainzPanel } from "../features/catalog/MusicBrainzPanel";
 import { SpotifyPanel } from "../features/catalog/SpotifyPanel";
 import { LibraryPanel } from "../features/library/LibraryPanel";
 
-const views = [["musicbrainz", "Поиск"], ["spotify", "Spotify"], ["downloads", "Загрузка"], ["library", "Библиотека"], ["jamendo", "Jamendo"]] as const;
+import {Signal,Icon} from "./Signal";
+const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["spotify", "Spotify"], ["jamendo", "Jamendo"]] as const;
 
 function duration(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -143,20 +144,14 @@ export function App() {
 
   return (
     <main>
-      <header className="top">
-        <h1>Downmusic</h1>
-        <span>Музыкальная библиотека</span>
-      </header>
-
-      <UpdateNotice busy={busy} onInstalling={setInstallingUpdate} />
-
-      <div className="control-row app-toolbar">
+      <aside className="rail"><h1><i className="mark"><b/><b/><b/><b/><b/></i>Downmusic</h1><small>МЕДИАТЕКА</small>
         <nav className="control-row" aria-label="Разделы">
-          {views.map(([id, label]) => <button key={id} disabled={busy} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
-        </nav>
-        <button className="folder" title={folder} disabled={busy} onClick={() => void chooseFolder()}>{folder || "Выбрать папку для музыки"}</button>
+          {views.map(([id, label]) => <button key={id} disabled={busy} aria-pressed={view === id} onClick={() => setView(id)}><Icon id={id}/>{label}</button>)}
+        </nav></aside><article><UpdateNotice busy={busy} onInstalling={setInstallingUpdate} />
+      <div className="control-row app-toolbar"><strong>{views.find(([id])=>id===view)?.[1]}</strong>
+        <button className="folder" title={folder} disabled={busy} onClick={() => void chooseFolder()}><Icon id="folder"/><span>{folder || "Выбрать папку для музыки"}</span></button>
       </div>
-      <div hidden={view !== "musicbrainz" || installingUpdate}><MusicBrainzPanel /></div>
+      <div hidden={view !== "musicbrainz" || installingUpdate}><div className="hero"><Signal/><div><small>DOWNMUSIC  /  DISCOVERY</small><h2>Поиск музыки</h2><p>Треки, альбомы и плейлисты</p></div></div><MusicBrainzPanel onQueue={selection=>{if(!busy){setRequest({id:Date.now(),link:selection.tracks.map(t=>t.source).join("\n"),selection});setView("downloads")}}} /></div>
       <div hidden={view !== "spotify" || installingUpdate}>
         <SpotifyPanel root={folder} onDownload={(link, collection) => {
           if (busy) return;
@@ -268,6 +263,6 @@ export function App() {
         </aside>
       </div>
       </div>
-    </main>
+    </article></main>
   );
 }

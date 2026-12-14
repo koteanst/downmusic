@@ -3,6 +3,7 @@ pub mod export;
 pub mod index;
 mod metadata;
 mod playlist;
+pub mod spotidown;
 
 use crate::catalog::{network_error, Catalog, Track};
 use futures_util::{stream, StreamExt};
@@ -51,7 +52,7 @@ pub async fn download(
             response = Some(candidate.error_for_status().map_err(network_error)?);
         }
     }
-    let mut response = match response {
+    let response = match response {
         Some(response) => response,
         None if lossless => return Err("Jamendo не предоставил FLAC для этого трека.".into()),
         None => {
@@ -108,6 +109,18 @@ pub async fn download(
     }
 
     let partial = NamedTempFile::new_in(directory).map_err(io_error)?;
+    write_audio(response, &partial).await?;
+
+    let cover = match track.cover_url("600") {
+        Some(url) => fetch_cover(&catalog.http, url).await.ok(),
+        None => None,
+    };
+    finish_file(partial, output_path, expected, track, cover, saved).await
+}
+async fn write_audio(
+    mut response: reqwest::Response,
+    partial: &NamedTempFile,
+) -> Result<(), String> {
     let mut file = tokio::fs::File::from_std(partial.reopen().map_err(io_error)?);
     let length = response.content_length();
     let mut written = 0;
@@ -122,12 +135,16 @@ pub async fn download(
         return Err("Загружен неполный аудиофайл.".into());
     }
     file.flush().await.map_err(io_error)?;
-    drop(file);
-
-    let cover = match track.cover_url("600") {
-        Some(url) => fetch_cover(catalog, url).await.ok(),
-        None => None,
-    };
+    Ok(())
+}
+async fn finish_file(
+    partial: NamedTempFile,
+    output_path: PathBuf,
+    expected: FileType,
+    track: Track,
+    cover: Option<lofty::picture::Picture>,
+    mut saved: SavedTrack,
+) -> Result<SavedTrack, String> {
     tauri::async_runtime::spawn_blocking(move || {
         tag_audio(partial.path(), expected, &track, cover)?;
         saved.cover_warning = verify_file(partial.path(), expected, &track)?;

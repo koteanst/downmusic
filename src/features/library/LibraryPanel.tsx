@@ -90,7 +90,7 @@ export function LibraryPanel({ root, active }: { root: string; active: boolean }
                 <td><input type="checkbox" aria-label={"Выбрать " + row.title} checked={checked.includes(row.path)} onChange={() =>
                   setChecked(checked.includes(row.path) ? checked.filter((path) => path !== row.path) : [...checked, row.path])} /></td>
                 <td><strong>{row.title}</strong><small>{[row.artist, row.album, row.folder].filter(Boolean).join(" · ")}</small></td>
-                <td>{row.format}</td><td>{timeLabel(row.duration)}</td><td>{values.bpm ?? "—"}</td>
+                <td>{row.format}<small>{row.bitrate && row.bitrate+" кбит/с"}</small><small>{row.sampleRate && row.sampleRate/1000+" кГц"}</small></td><td>{timeLabel(row.duration)}</td><td>{values.bpm ?? "—"}</td>
                 <td title={values.musicalKey ?? ""}>{values.camelot ?? values.musicalKey ?? "—"}</td>
               </tr>;
             })}</tbody>

@@ -1,5 +1,10 @@
 # Download and library work
 
+- [x] Make [Spotidown](https://github.com/ferrymehdi/spotidown/tree/fd45e62ea0a43fc9568f1c7c03efea5f1598f235) the default search and MP3 adapter. Preserve its MIT license.
+- [x] Add an animated search workspace, recent searches, multi-selection and a resumable in-session queue with per-track errors.
+- [x] Test public playlist metadata, live search and an MP3 with artwork using Kevin MacLeod's CC BY track Monkeys Spinning Monkeys.
+- [x] Display and export audio bitrate and sample rate when available.
+
 - [x] Compare public music metadata catalogs and GitHub download tools. Select iTunes Store, MusicBrainz and Spotify for catalog queries, with optional spotDL and streamrip processes for downloading. Keep the existing Jamendo path available.
 - [x] Add in-app catalog search and official Spotify PKCE login, then read all available pages of a playlist.
 - [x] Accept whole Spotify playlist links in spotDL, and accept track, album or playlist links from the services supported by streamrip.

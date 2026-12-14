@@ -1,4 +1,4 @@
-use crate::catalog::{network_error, Catalog, Track};
+use crate::catalog::{network_error, Track};
 use lofty::{
     config::WriteOptions,
     file::{FileType, TaggedFileExt},
@@ -10,9 +10,11 @@ use std::{io::Cursor, path::Path};
 
 const MAX_COVER: u64 = 8 * 1024 * 1024;
 
-pub(super) async fn fetch_cover(catalog: &Catalog, url: reqwest::Url) -> Result<Picture, String> {
-    let mut response = catalog
-        .http
+pub(super) async fn fetch_cover(
+    http: &reqwest::Client,
+    url: reqwest::Url,
+) -> Result<Picture, String> {
+    let mut response = http
         .get(url)
         .send()
         .await
@@ -27,7 +29,7 @@ pub(super) async fn fetch_cover(catalog: &Catalog, url: reqwest::Url) -> Result<
         bytes.extend_from_slice(&chunk);
     }
     if !bytes.starts_with(&[0xff, 0xd8, 0xff]) && !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return Err("Jamendo вернул обложку в формате, отличном от JPEG и PNG.".into());
+        return Err("Источник вернул обложку в формате, отличном от JPEG и PNG.".into());
     }
     let mut picture =
         Picture::from_reader(&mut Cursor::new(bytes)).map_err(|error| error.to_string())?;
@@ -41,7 +43,7 @@ fn audio(path: &Path, expected: FileType) -> Result<lofty::file::TaggedFile, Str
         .and_then(|probe| probe.read())
         .map_err(|error| format!("Не удалось прочитать аудиофайл: {error}"))?;
     if file.file_type() != expected {
-        return Err("Формат файла от Jamendo отличается от запрошенного.".into());
+        return Err("Формат файла от сервиса отличается от запрошенного.".into());
     }
     Ok(file)
 }
@@ -79,7 +81,10 @@ pub(super) fn tag_audio(
             tag.set_genre(info.tags.genres.join(" / "));
         }
     }
-    let mut source = format!("https://www.jamendo.com/track/{}", track.id);
+    let mut source = track
+        .source_url
+        .clone()
+        .unwrap_or_else(|| format!("https://www.jamendo.com/track/{}", track.id));
     if !track.license_ccurl.is_empty() {
         source.push_str(" | ");
         source.push_str(&track.license_ccurl);
@@ -102,6 +107,18 @@ pub(super) fn verify_file(
     track: &Track,
 ) -> Result<Option<String>, String> {
     let file = audio(path, expected)?;
+    if track.source_url.is_some() && track.duration > 0 {
+        use lofty::file::AudioFile;
+        if file
+            .properties()
+            .duration()
+            .as_secs()
+            .abs_diff(track.duration as u64)
+            > 10
+        {
+            return Err("Длительность MP3 отличается от указанной более чем на 10 секунд.".into());
+        }
+    }
     let tag = file.primary_tag().ok_or("В файле отсутствуют теги.")?;
     if (!track.name.is_empty() && tag.title().as_deref() != Some(track.name.as_str()))
         || (!track.artist_name.is_empty()

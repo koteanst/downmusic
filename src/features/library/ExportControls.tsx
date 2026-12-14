@@ -6,7 +6,7 @@ import type { TrackFields } from "./model";
 const fields = [
   ["title", "Название"], ["artist", "Исполнитель"], ["album", "Альбом"], ["duration", "Длительность"],
   ["genre", "Жанр"], ["year", "Год"], ["comment", "Описание"], ["bpm", "BPM"], ["camelot", "Camelot"],
-  ["musical_key", "Тональность"], ["format", "Формат"], ["path", "Путь"], ["source", "Ссылка"],
+  ["musical_key", "Тональность"], ["format", "Формат"], ["bitrate", "Битрейт (кбит/с)"], ["sample_rate", "Частота (Гц)"], ["path", "Путь"], ["source", "Ссылка"],
 ] as const;
 type Field = typeof fields[number][0];
 type Format = "json" | "txt" | "csv" | "tsv" | "m3u8";
