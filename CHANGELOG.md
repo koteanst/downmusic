@@ -2,13 +2,23 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-14
+
 ### Added
 
-- Inspect local operation results, timings and diagnostic codes in the Journal tab. Filter failures and retries, open the log folder or confirm deletion. Rotate two JSON Lines files at 512 KiB and show the latest 500 events. Do not record user input or raw exceptions.
+- Open **Журнал** to inspect the last 500 events for search, downloads, Spotify login, library scans, audio analysis, exports and updates. Review elapsed time, filter failures and retries, open the log folder or clear both files after confirmation.
+- Keep diagnostics on the device in two rotating JSON Lines files with a 512 KiB rotation threshold. Events contain timestamps, app version, operation, outcome, duration and optional numeric codes. Search terms, links, tokens, file paths and raw exceptions are excluded. Search history remains separate.
+- Identify Spotidown failures by stage, including browser startup, network connectivity, form loading, response timeout, HTTP status, metadata parsing and MP3 processing.
 
 ### Fixed
 
-- Wait for a visible Spotidown form, recognize POST responses with query parameters or trailing slashes, and distinguish browser, network, HTTP and parsing failures. Retry transient searches once, clear stale results and offer an explicit metadata-only search in iTunes Store.
+- Wait for a visible search form and recognize Spotidown POST responses with query parameters or trailing slashes. Retry a transient search failure once and respect HTTP 429 responses.
+- Clear stale search results after a failed new search. Offer a separate iTunes Store metadata search when a text search fails.
+
+### Upgrade
+
+- Installed Windows x64 builds check for updates at startup. Portable users need to download the new executable separately.
+- Spotidown downloads can still fail even when search succeeds. This version improves diagnostics and does not guarantee MP3 availability. If a download fails, check **Журнал** for its time and diagnostic code.
 
 ## [0.2.0] - 2026-12-14
 
