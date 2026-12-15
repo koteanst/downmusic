@@ -1,10 +1,14 @@
 import { TrackArtwork } from "./TrackArtwork";
 import { invoke } from "../diagnostics/commands";
-import { useEffect, useState } from "react";
+import { Player, Glyph } from "../player/Player";
+import { useEffect, useState, useRef } from "react";
 import { ExportControls } from "./ExportControls";
 import { timeLabel, type Analysis, type LibraryIndex, type LocalTrack } from "./model";
 
 export function LibraryPanel({ root, active }: { root: string; active: boolean }) {
+  const [current, setCurrent] = useState<LocalTrack | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const [tracks, setTracks] = useState<LocalTrack[]>([]);
   const [directory, setDirectory] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -20,6 +24,7 @@ export function LibraryPanel({ root, active }: { root: string; active: boolean }
   const folders = [...new Set(tracks.flatMap((track) => track.folder ? track.folder.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/")) : [""]))].sort();
 
   useEffect(() => {
+    setCurrent(null); setPlaying(false);
     setTracks([]); setResults({}); setDirectory(null); setChecked([]); setMessage("");
   }, [root]);
 
@@ -64,6 +69,7 @@ export function LibraryPanel({ root, active }: { root: string; active: boolean }
   }
 
   return <section className="panel workspace-panel">
+    {current && <Player root={root} track={current} queue={visible} playing={playing} toggleRef={toggleRef} onPlaying={setPlaying} onSelect={setCurrent}/>}
     <h2>Локальная библиотека</h2>
     {!root ? <p className="hint">Выберите папку для музыки.</p> : <>
       <div className="library-grid">
@@ -87,10 +93,15 @@ export function LibraryPanel({ root, active }: { root: string; active: boolean }
               <th>Трек</th><th>Формат</th><th>Время</th><th>BPM</th><th>Ключ</th></tr></thead>
             <tbody>{visible.map((row) => {
               const values = { ...row, ...results[row.path] };
-              return <tr key={row.path}>
+              const selectedTrack=current?.path===row.path;
+              const pause=selectedTrack && playing;
+              const action=(pause?"Пауза":"Воспроизвести")+" · "+row.title;
+              return <tr key={row.path} className={selectedTrack?"current":undefined}>
                 <td><input type="checkbox" aria-label={"Выбрать " + row.title} checked={checked.includes(row.path)} onChange={() =>
                   setChecked(checked.includes(row.path) ? checked.filter((path) => path !== row.path) : [...checked, row.path])} /></td>
-                <td><div className="track"><TrackArtwork root={root} track={row} /><div><strong>{row.title}</strong><small>{[row.artist, row.album, row.folder].filter(Boolean).join(" · ")}</small></div></div></td>
+                <td><div className="track"><button className="cover-play" title={action} aria-label={action} aria-pressed={pause} onClick={()=>selectedTrack?toggleRef.current?.click():setCurrent(row)}>
+                  <TrackArtwork root={root} track={row} /><Glyph name={pause?"pause":"play"}/>
+                </button><div><strong>{row.title}</strong><small>{[row.artist, row.album, row.folder].filter(Boolean).join(" · ")}</small></div></div></td>
                 <td>{row.format}<small>{row.bitrate && row.bitrate+" кбит/с"}</small><small>{row.sampleRate && row.sampleRate/1000+" кГц"}</small></td><td>{timeLabel(row.duration)}</td><td>{values.bpm ?? "—"}</td>
                 <td title={values.musicalKey ?? ""}>{values.camelot ?? values.musicalKey ?? "—"}</td>
               </tr>;

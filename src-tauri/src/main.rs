@@ -11,6 +11,12 @@ use catalog::Catalog;
 fn main() {
     tauri::Builder::default()
         .manage(Catalog::new())
+        .manage(library::playback::Playback::default())
+        .register_asynchronous_uri_scheme_protocol("track", |ctx, req, responder| {
+            ctx.app_handle()
+                .state::<library::playback::Playback>()
+                .respond(req, responder)
+        })
         .manage(catalog::spotify::SpotifySession::default())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -39,6 +45,8 @@ fn main() {
             catalog::spotify::spotify_search,
             catalog::spotify::spotify_playlist,
             catalog::spotify::open_music_link,
+            library::playback::open_audio,
+            library::playback::close_audio,
             library::artwork::track_artwork,
             library::index::browse_library,
             library::index::analyze_track,

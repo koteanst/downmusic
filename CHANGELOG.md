@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Play local tracks by clicking their artwork or initials in the library. Click again to pause or resume. The bottom player stays visible across tabs and offers seeking, elapsed time, volume, mute, previous and next controls.
+- Follow the current library folder and search results during playback. Advance automatically until the end of the list. Stream audio in bounded ranges from the selected local file. Format support depends on WebView2.
+
 ## [0.2.2] - 2026-12-15
 
 ### Added

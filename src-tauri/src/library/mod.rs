@@ -3,6 +3,7 @@ pub mod engines;
 pub mod export;
 pub mod index;
 mod metadata;
+pub mod playback;
 mod playlist;
 pub mod spotidown;
 
