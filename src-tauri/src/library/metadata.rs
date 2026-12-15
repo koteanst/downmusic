@@ -48,6 +48,19 @@ fn audio(path: &Path, expected: FileType) -> Result<lofty::file::TaggedFile, Str
     Ok(file)
 }
 
+pub(super) fn has_front_cover(path: &Path) -> bool {
+    audio(path, FileType::Mpeg).is_ok_and(|file| {
+        file.primary_tag().is_some_and(|tag| {
+            tag.pictures().iter().any(|picture| {
+                let bytes = picture.data();
+                picture.pic_type() == PictureType::CoverFront
+                    && (bytes.starts_with(&[0xff, 0xd8, 0xff])
+                        || bytes.starts_with(b"\x89PNG\r\n\x1a\n"))
+            })
+        })
+    })
+}
+
 pub(super) fn tag_audio(
     path: &Path,
     expected: FileType,

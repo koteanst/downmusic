@@ -84,8 +84,8 @@ function failure(error: unknown, stage: number) {
   );
 }
 
-async function resolve(input: string, download: boolean) {
-  let stage = 1001;
+async function resolve(inputs: string[], download: boolean) {
+  const stage = 1001;
   try {
     const executablePath = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles]
       .flatMap((root) =>
@@ -99,75 +99,107 @@ async function resolve(input: string, download: boolean) {
     if (!executablePath) throw new AdapterFailure(1000, "Установите Microsoft Edge или Chrome.");
     const browser = await puppeteer.launch({ executablePath, headless: true, timeout: 18000 });
     try {
-      const page = await browser.newPage();
-      page.setDefaultTimeout(25000);
-      stage = 1002;
-      const home = await page.goto("https://spotidown.app/", { waitUntil: "domcontentloaded" });
-      if (home) checkHTTP(home.status());
-      if (new URL(page.url()).origin !== "https://spotidown.app") throw Error("Неизвестный адрес сервиса.");
-      stage = 1003;
-      await page.waitForSelector('form[name="spotifyurl"] #url', { visible: true, timeout: 12000 });
-      await page.waitForSelector("#send:not([disabled])", { visible: true, timeout: 12000 });
-      await page.locator("#url").fill(input);
-      stage = 1004;
-      const [response] = await Promise.all([
-        page.waitForResponse(
-          (r) => {
-            const url = new URL(r.url());
-            return (
-              r.request().method() === "POST" &&
-              url.origin === "https://spotidown.app" &&
-              /^\/action\/?$/.test(url.pathname)
+      return await Promise.all(
+        inputs.map(async (input) => {
+          let stage = 1001;
+          try {
+            const page = await browser.newPage();
+            page.setDefaultTimeout(25000);
+            stage = 1002;
+            const home = await page.goto("https://spotidown.app/", { waitUntil: "domcontentloaded" });
+            if (home) checkHTTP(home.status());
+            if (new URL(page.url()).origin !== "https://spotidown.app")
+              throw Error("Неизвестный адрес сервиса.");
+            stage = 1003;
+            // Background tabs can suspend animation frames. Poll for actual form readiness.
+            await page.waitForFunction(
+              () => {
+                const field = document.querySelector('form[name="spotifyurl"] #url');
+                const button = document.querySelector("#send:not([disabled])");
+                return (
+                  !!field?.getClientRects().length &&
+                  !!button?.getClientRects().length &&
+                  document.readyState !== "loading"
+                );
+              },
+              { polling: 100, timeout: 12000 },
             );
-          },
-          { timeout: 17000 },
-        ),
-        page.click("#send"),
-      ]);
-      stage = 1005;
-      checkHTTP(response.status());
-      const result = await response.json();
-      if (result.error || !result.data)
-        throw new AdapterFailure(1009, "Spotidown отклонил запрос. Проверьте ссылку или повторите позже.");
-      const rows = tracks(result.data);
-      if (!download) return { tracks: rows };
-      if (!rows[0] || rows[0].source !== input)
-        throw new AdapterFailure(1010, "Spotidown не подтвердил ID трека.");
-      const trackForm = extractTrackFormFields(result.data);
-      const trackResponseText = await page.evaluate((trackForm) => {
-        if (!trackForm.data || !trackForm.base || !trackForm.token) {
-          throw new Error("Missing one or more required trackForm fields");
-        }
-        const form = new FormData();
-        form.append("data", trackForm.data);
-        form.append("base", trackForm.base);
-        form.append("token", trackForm.token);
+            await page.evaluate((value) => {
+              const field = document.querySelector<HTMLInputElement>('form[name="spotifyurl"] #url')!;
+              field.value = value;
+              field.dispatchEvent(new Event("input", { bubbles: true }));
+              field.dispatchEvent(new Event("change", { bubbles: true }));
+            }, input);
+            stage = 1004;
+            const [response] = await Promise.all([
+              page.waitForResponse(
+                (r) => {
+                  const url = new URL(r.url());
+                  return (
+                    r.request().method() === "POST" &&
+                    url.origin === "https://spotidown.app" &&
+                    /^\/action\/?$/.test(url.pathname)
+                  );
+                },
+                { timeout: 17000 },
+              ),
+              page.evaluate(() => document.querySelector<HTMLButtonElement>("#send")!.click()),
+            ]);
+            stage = 1005;
+            checkHTTP(response.status());
+            const result = await response.json();
+            if (result.error || !result.data)
+              throw new AdapterFailure(
+                1009,
+                "Spotidown отклонил запрос. Проверьте ссылку или повторите позже.",
+              );
+            const rows = tracks(result.data);
+            if (!download) return { tracks: rows };
+            if (!rows[0] || rows[0].source !== input)
+              throw new AdapterFailure(1010, "Spotidown не подтвердил ID трека.");
+            const trackForm = extractTrackFormFields(result.data);
+            const trackResponse = await page.evaluate((trackForm) => {
+              if (!trackForm.data || !trackForm.base || !trackForm.token) {
+                throw new Error("Missing one or more required trackForm fields");
+              }
+              const form = new FormData();
+              form.append("data", trackForm.data);
+              form.append("base", trackForm.base);
+              form.append("token", trackForm.token);
 
-        return fetch("/action/track", {
-          method: "POST",
-          body: form,
-          credentials: "include",
-        }).then((res) => res.text());
-      }, trackForm);
+              return fetch("/action/track", {
+                method: "POST",
+                body: form,
+                credentials: "include",
+              }).then(async (res) => ({ status: res.status, text: await res.text() }));
+            }, trackForm);
 
-      let trackData: any;
-      try {
-        trackData = JSON.parse(trackResponseText);
-      } catch (e) {
-        throw new Error("Invalid JSON from Spotidown track API");
-      }
-      if (trackData.error || !trackData.data) {
-        throw new AdapterFailure(1011, "Spotidown не выдал файл.");
-      }
+            checkHTTP(trackResponse.status);
+            let trackData: any;
+            try {
+              trackData = JSON.parse(trackResponse.text);
+            } catch (e) {
+              throw new Error("Invalid JSON from Spotidown track API");
+            }
+            if (trackData.error || !trackData.data) {
+              throw new AdapterFailure(1011, "Spotidown не выдал файл.");
+            }
 
-      // Extract final download URL from HTML response
-      const urlMatch = trackData.data.match(/href="(https:\/\/rapid\.spotidown\.app(?:\/v2)?\?token=[^"]+)"/);
-      if (!urlMatch) {
-        throw new Error("Could not find MP3 download url in Spotidown response");
-      }
-      const downloadUrl = urlMatch[1];
+            // Extract final download URL from HTML response
+            const urlMatch = trackData.data.match(
+              /href="(https:\/\/rapid\.spotidown\.app(?:\/v2)?\?token=[^"]+)"/,
+            );
+            if (!urlMatch) {
+              throw new Error("Could not find MP3 download url in Spotidown response");
+            }
+            const downloadUrl = urlMatch[1];
 
-      return { tracks: rows, url: downloadUrl };
+            return { tracks: rows, url: downloadUrl };
+          } catch (e) {
+            return rejection(failure(e, stage));
+          }
+        }),
+      );
     } finally {
       await browser.close().catch(() => {});
     }
@@ -176,15 +208,22 @@ async function resolve(input: string, download: boolean) {
   }
 }
 
+function rejection(e: AdapterFailure) {
+  return { code: e.code, error: e.message, transient: e.transient };
+}
+const [inputs, download] = JSON.parse(Buffer.from(process.argv[2], "base64").toString()) as [
+  string[],
+  boolean,
+];
 const timer = setTimeout(() => {
-  console.log(JSON.stringify({ code: 1012, error: "Превышено время работы Spotidown." }));
+  console.log(JSON.stringify(inputs.map(() => ({ code: 1012, error: "Превышено время работы Spotidown." }))));
   process.exitCode = 1;
   setTimeout(() => process.exit(1), 200);
 }, 90000);
 timer.unref();
-const [input, download] = JSON.parse(Buffer.from(process.argv[2], "base64").toString());
-resolve(input, download)
-  .then((v) => console.log(JSON.stringify(v)))
-  .catch((e: AdapterFailure) =>
-    console.log(JSON.stringify({ code: e.code, error: e.message, transient: e.transient })),
-  );
+resolve(inputs, download)
+  .catch((e: AdapterFailure) => inputs.map(() => rejection(e)))
+  .then((v) => {
+    clearTimeout(timer);
+    console.log(JSON.stringify(v));
+  });

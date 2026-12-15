@@ -45,7 +45,7 @@ fn main() {
             library::export::export_tracks,
             library::engines::download_with_engine,
             library::spotidown::spotidown_search,
-            library::spotidown::spotidown_save,
+            library::spotidown::spotidown_group,
             library::download_batch,
             library::export_playlist,
             updates::update_channel_configured

@@ -15,6 +15,7 @@ export const names = {
   export_tracks: "Экспорт треков",
   download_with_engine: "Внешняя загрузка",
   spotidown_search: "Поиск Spotidown",
+  spotidown_group: "Группа Spotidown",
   spotidown_save: "Загрузка Spotidown",
   download_batch: "Пакет Jamendo",
   export_playlist: "Экспорт M3U8",
@@ -43,6 +44,18 @@ export async function observe<T>(operation: Operation, work: () => Promise<T>): 
   record(operation, "start", start);
   try {
     const result = await work();
+    if (operation === "spotidown_group" && Array.isArray(result)) {
+      const failed = result.filter((row) => row.Err);
+      const reason = failed.find((row) => /429/.test(row.Err)) ?? failed[0];
+      const code = reason?.Err.match(/^(?:\[(\d{3,4})\]|Spotidown вернул HTTP (\d{3})\.)/);
+      record(
+        operation,
+        failed.length === 0 ? "success" : failed.length === result.length ? "failed" : "partial",
+        start,
+        code ? Number(code[1] || code[2]) : undefined,
+      );
+      return result;
+    }
     const partial =
       operation === "download_batch" && Array.isArray(result) && result.some((row) => row?.result?.Err);
     record(operation, partial ? "partial" : "success", start);

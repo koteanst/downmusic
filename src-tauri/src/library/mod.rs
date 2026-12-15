@@ -121,7 +121,10 @@ async fn write_audio(
     mut response: reqwest::Response,
     partial: &NamedTempFile,
 ) -> Result<(), String> {
-    let mut file = tokio::fs::File::from_std(partial.reopen().map_err(io_error)?);
+    let mut file = tokio::io::BufWriter::with_capacity(
+        256 * 1024,
+        tokio::fs::File::from_std(partial.reopen().map_err(io_error)?),
+    );
     let length = response.content_length();
     let mut written = 0;
     while let Some(chunk) = response.chunk().await.map_err(network_error)? {

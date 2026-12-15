@@ -52,7 +52,13 @@ fn track_id(source: &str) -> Result<&str, String> {
         .ok_or_else(|| "Нужна ссылка на трек Spotify.".into())
 }
 
-async fn adapter(input: String, download: bool) -> Result<Reply, String> {
+async fn search(input: &str) -> Result<Reply, String> {
+    adapter(vec![input.to_owned()], false)
+        .await?
+        .pop()
+        .ok_or("Нет ответа Spotidown.".into())
+}
+async fn adapter(input: Vec<String>, download: bool) -> Result<Vec<Reply>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let node =
             PathBuf::from(std::env::var_os("ProgramFiles").ok_or("Не найдена папка программ.")?)
@@ -63,6 +69,7 @@ async fn adapter(input: String, download: bool) -> Result<Reply, String> {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x0800_0000);
         }
+        let expected = input.len();
         let arg = STANDARD.encode(serde_json::to_vec(&(input, download)).unwrap());
         let mut child = cmd
             .env_remove("NODE_OPTIONS")
@@ -76,8 +83,11 @@ async fn adapter(input: String, download: bool) -> Result<Reply, String> {
         let sent = child.stdin.take().unwrap().write_all(SCRIPT);
         let out = child.wait_with_output().map_err(io_error)?;
         sent.map_err(io_error)?;
-        let reply: Reply = serde_json::from_slice(&out.stdout)
+        let reply: Vec<Reply> = serde_json::from_slice(&out.stdout)
             .map_err(|_| "[1014] Не удалось запустить Spotidown. Проверьте Node.js 22+ и Edge.")?;
+        if reply.len() != expected {
+            return Err("[1014] Неполный ответ Spotidown.".into());
+        }
         Ok(reply)
     })
     .await
@@ -97,7 +107,7 @@ pub async fn spotidown_search(
         return Err("[1016] Поддерживаются ссылки open.spotify.com.".into());
     }
     let start = std::time::Instant::now();
-    let mut reply = adapter(query.to_string(), false).await?;
+    let mut reply = search(query).await?;
     if reply.transient && reply.error.is_some() {
         journal.log(
             Operation::SpotidownSearch,
@@ -105,7 +115,7 @@ pub async fn spotidown_search(
             start.elapsed().as_millis() as u64,
             reply.code,
         );
-        reply = adapter(query.to_string(), false).await?;
+        reply = search(query).await?;
     }
     Ok(reply.checked()?.tracks)
 }
@@ -121,17 +131,51 @@ fn trusted(raw: &str, host: &str) -> Option<Url> {
 }
 
 #[tauri::command]
-pub async fn spotidown_save(
+pub async fn spotidown_group(
     catalog: State<'_, Catalog>,
     directory: PathBuf,
-    source: String,
-) -> Result<SavedTrack, String> {
+    sources: Vec<String>,
+) -> Result<Vec<Result<SavedTrack, String>>, String> {
+    validate_group(&sources)?;
     if !directory.is_absolute() || !directory.is_dir() {
         return Err("Выберите папку для музыки.".into());
     }
-    let id = track_id(&source)?.to_owned();
     let _guard = catalog.download_lock.lock().await;
-    let reply = adapter(source, true).await?.checked()?;
+    let replies = adapter(sources.clone(), true).await?;
+    let http = Client::builder()
+        .timeout(Duration::from_secs(180))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "Ошибка сети.")?;
+    // join_all preserves input order even if transfers finish out of order.
+    Ok(futures_util::future::join_all(
+        sources
+            .into_iter()
+            .zip(replies)
+            .map(|(source, reply)| save(&http, &directory, source, reply)),
+    )
+    .await)
+}
+fn validate_group(sources: &[String]) -> Result<(), String> {
+    if !(1..=3).contains(&sources.len()) {
+        return Err("Допустимо от одного до трёх треков.".into());
+    }
+    for (i, s) in sources.iter().enumerate() {
+        track_id(s)?;
+        if sources[..i].contains(s) {
+            return Err("Повтор идентификатора.".into());
+        }
+    }
+    Ok(())
+}
+async fn save(
+    http: &Client,
+    directory: &std::path::Path,
+    source: String,
+    reply: Reply,
+) -> Result<SavedTrack, String> {
+    let id = track_id(&source)?.to_owned();
+    let reply = reply.checked()?;
     let row = reply.tracks.into_iter().next().ok_or("Нет данных трека.")?;
     if track_id(&row.source)? != id {
         return Err("Получен другой трек.".into());
@@ -170,26 +214,29 @@ pub async fn spotidown_save(
         saved.cover_warning = super::metadata::verify_file(&path, FileType::Mpeg, &track)?;
         return Ok(saved);
     }
-    let http = Client::builder()
-        .timeout(Duration::from_secs(180))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|_| "Ошибка сети.")?;
     let response = http
         .get(url)
         .send()
         .await
         .map_err(|_| "[1015] Не удалось получить MP3.")?;
     if response.status() != 200 {
-        return Err(format!("Spotidown вернул HTTP {}.", response.status()));
+        return Err(format!(
+            "Spotidown вернул HTTP {}.",
+            response.status().as_u16()
+        ));
     }
-    let partial = NamedTempFile::new_in(&directory).map_err(io_error)?;
+    let partial = NamedTempFile::new_in(directory).map_err(io_error)?;
     write_audio(response, &partial)
         .await
         .map_err(|e| format!("[1017] {}", e.replace("Jamendo", "Spotidown")))?;
+    let temp_path = partial.path().to_owned();
+    let embedded =
+        tauri::async_runtime::spawn_blocking(move || super::metadata::has_front_cover(&temp_path))
+            .await
+            .unwrap_or(false);
     let cover = match row.cover.and_then(|s| trusted(&s, "i.scdn.co")) {
-        Some(url) => fetch_cover(&http, url).await.ok(),
-        None => None,
+        Some(url) if !embedded => fetch_cover(http, url).await.ok(),
+        _ => None,
     };
     finish_file(partial, path, FileType::Mpeg, track, cover, saved)
         .await
@@ -199,6 +246,14 @@ pub async fn spotidown_save(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn limits_group_size_and_rejects_duplicate_sources() {
+        let links: Vec<_> = (0..4).map(|n| format!("{PREFIX}{n:022}")).collect();
+        assert!(validate_group(&links[..3]).is_ok());
+        assert!(validate_group(&[]).is_err());
+        assert!(validate_group(&links).is_err());
+        assert!(validate_group(&[links[0].clone(), links[0].clone()]).is_err());
+    }
     #[test]
     fn restrict_sources() {
         assert!(track_id("https://open.spotify.com/track/69kOkLUCkxIZYexIgSG8rq").is_ok());

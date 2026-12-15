@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Performance
+
+- Process up to three distinct Spotidown tracks per group in one browser with parallel network transfers. Choose one, two or three tracks at a time. Buffer audio writes and reuse embedded JPEG or PNG front covers when available.
+- Preserve playlist order and duplicate entries while downloading each distinct source once per queue run. Finish the active group on stop and pause before scheduling another group after HTTP 429. Retry unfinished entries without resending successful tracks.
+- Report elapsed transfer time and grouped failures in the local journal. Download performance depends on the network and provider availability.
+
 ## [0.2.1] - 2026-12-14
 
 ### Added

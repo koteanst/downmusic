@@ -1,6 +1,6 @@
 import { invoke } from "../diagnostics/commands";
 import { useEffect, useRef, useState } from "react";
-import type { SavedTrack } from "./model";
+import type { DownloadUpdate, SavedTrack } from "./model";
 import type { TrackFields } from "../library/model";
 
 export type PickList = { tracks: TrackFields[]; name?: string };
@@ -19,7 +19,8 @@ export function SpotidownQueue({
   const [folder, setFolder] = useState(selection?.name ?? "");
   const [jobs, setJobs] = useState<Entry[]>([]);
   const [running, setRunning] = useState(false);
-  const [active, setActive] = useState(-1);
+  const [active, setActive] = useState<string[]>([]);
+  const [parallel, setParallel] = useState(3);
   const [message, setMessage] = useState("");
   const [directory, setDirectory] = useState("");
   const stop = useRef(false);
@@ -66,27 +67,43 @@ export function SpotidownQueue({
       }
       setMessage("");
       setJobs([...list]);
-      const done = new Map(list.flatMap((j) => (j.file ? [[j.source, j.file] as const] : [])));
-      for (const [index, job] of list.entries()) {
-        if (stop.current) break;
-        if (job.file) continue;
-        setActive(index);
+      const pending = [...new Set(list.filter((job) => !job.file).map((job) => job.source))];
+      let limited = false;
+      const start = performance.now();
+      for (let offset = 0; offset < pending.length && !stop.current; offset += parallel) {
+        const sources = pending.slice(offset, offset + parallel);
+        setActive(sources);
+        let results: DownloadUpdate["result"][];
         try {
-          const file =
-            done.get(job.source) ??
-            (await invoke<SavedTrack>("spotidown_save", { directory: path, source: job.source }));
-          done.set(job.source, file);
-          list[index] = { source: job.source, label: file.artist + " — " + file.title, file };
-        } catch (e) {
-          list[index] = { ...job, error: String(e) };
+          results = await invoke<DownloadUpdate["result"][]>("spotidown_group", { directory: path, sources });
+        } catch (error) {
+          results = sources.map(() => ({ Err: String(error) }));
+        }
+        for (const [index, job] of list.entries()) {
+          const slot = sources.indexOf(job.source);
+          if (slot < 0 || job.file) continue;
+          const result = results[slot];
+          if ("Ok" in result) {
+            const file = result.Ok;
+            list[index] = { source: job.source, label: file.artist + " — " + file.title, file };
+          } else {
+            list[index] = { ...job, error: result.Err };
+            if (/^(?:\[429\]|Spotidown вернул HTTP 429)/.test(result.Err)) limited = true;
+          }
         }
         setJobs([...list]);
+        if (limited) break;
       }
-      setMessage(stop.current ? "Очередь остановлена" : "Обработка завершена");
+      const elapsed = Math.round((performance.now() - start) / 1000);
+      setMessage(
+        limited
+          ? "Spotidown ограничил запросы. Подождите и продолжите с одним потоком."
+          : (stop.current ? "Очередь остановлена" : "Обработка завершена") + " · " + elapsed + " с",
+      );
     } catch (error) {
       setMessage(String(error));
     } finally {
-      setActive(-1);
+      setActive([]);
       setRunning(false);
       onBusy(false);
     }
@@ -123,11 +140,23 @@ export function SpotidownQueue({
             }}
           />
         </label>
+        <label className="field">
+          <span>Одновременно</span>
+          <select
+            value={parallel}
+            disabled={running}
+            onChange={(event) => setParallel(Number(event.target.value))}
+          >
+            <option value={1}>1 трек</option>
+            <option value={2}>2 трека</option>
+            <option value={3}>3 трека</option>
+          </select>
+        </label>
         {running ? (
           <button
             onClick={() => {
               stop.current = true;
-              setMessage("Остановка после текущего запроса…");
+              setMessage("Остановка после текущей группы…");
             }}
           >
             Остановить
@@ -172,7 +201,7 @@ export function SpotidownQueue({
                   {i + 1}. {j.label}
                 </strong>
                 <small className={j.error ? "failure" : ""}>
-                  {active === i
+                  {active.includes(j.source) && !j.file
                     ? "Загрузка…"
                     : (j.file?.coverWarning ?? j.file?.filename ?? j.error ?? "Ожидание")}
                 </small>
