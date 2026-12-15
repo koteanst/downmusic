@@ -2,11 +2,29 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-15
+
+### Added
+
+- Recognize each track by the artwork next to its title in the local library. Downmusic reads embedded JPEG, PNG and WebP images on demand and prefers the front cover. Missing, unsupported, oversized or unreadable artwork falls back to a colored tile with initials.
+- Browse artwork offline without sending track names or file paths to an external service. Thumbnails load for visible rows and release their image URLs when scrolled out of view. The library does not modify audio files to display covers.
+- Select one, two or three simultaneous Spotidown tracks. The default is three. The queue displays elapsed time and the local journal records group outcomes.
+
+- Upgrading from 0.2.0 also adds the local Journal with operation timings, error codes, retry filtering and log rotation. Spotidown retries transient searches once and offers a metadata-only iTunes Store fallback. Version 0.2.1 was a draft.
+
 ### Performance
 
-- Process up to three distinct Spotidown tracks per group in one browser with parallel network transfers. Choose one, two or three tracks at a time. Buffer audio writes and reuse embedded JPEG or PNG front covers when available.
-- Preserve playlist order and duplicate entries while downloading each distinct source once per queue run. Finish the active group on stop and pause before scheduling another group after HTTP 429. Retry unfinished entries without resending successful tracks.
-- Report elapsed transfer time and grouped failures in the local journal. Download performance depends on the network and provider availability.
+- Share one browser per group, resolve tracks in separate tabs and transfer the audio in parallel. Buffer disk writes and reuse embedded JPEG or PNG front covers when available.
+- Download each distinct Spotify track once per queue run while preserving duplicate entries and the original order in M3U8 exports. Retry unfinished entries without resending successful tracks.
+
+### Fixed
+
+- Check form readiness in background tabs without depending on animation frames. Stop after the active group on request and pause before scheduling another group after HTTP 429. If the service limits requests, wait and resume with one track at a time.
+
+### Upgrade
+
+- Installed Windows x64 builds check for updates at startup. Choose **Установить 0.2.2** to apply the signed update. For a first installation use **Downmusic_0.2.2_x64-setup.exe**. The portable executable is a separate download without automatic updates.
+- No library migration is needed. Spotidown still requires Node.js 22+ and Edge or Chrome. Availability, speed and MP3 quality depend on the provider and network.
 
 ## [0.2.1] - 2026-12-14
 
