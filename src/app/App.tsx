@@ -168,7 +168,7 @@ export function App() {
 
   return (
     <main>
-      <aside className="rail"><h1 data-tauri-drag-region><i className="mark"><b/><b/><b/><b/><b/></i>Downmusic</h1><small>МЕДИАТЕКА</small>
+      <aside className="rail"><h1 data-tauri-drag-region><img className="mark" src="/downmusic.svg" alt="" draggable={false}/>Downmusic</h1><small>МЕДИАТЕКА</small>
         <nav className="control-row" aria-label="Разделы">
           {views.map(([id, label]) => <button key={id} disabled={busy} aria-pressed={view === id} onClick={() => setView(id)}><Icon id={id}/>{label}{id==="downloads" && queue.active>0 && <b className="queue-count">{queue.active}</b>}</button>)}
         </nav>

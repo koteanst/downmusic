@@ -21,6 +21,8 @@
 
 ### Changed
 
+- Align the section heading with evenly padded workspace panels. Use a single music note design for the header and Windows icon. Allow window dragging from the entire logo.
+
 - Fill wide windows and expand the library table to use available height. Keep space for the player and export controls.
 - Allow up to eight concurrent Spotidown transfers in manual and batch downloads. Keep three as the default.
 
