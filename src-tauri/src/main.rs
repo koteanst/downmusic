@@ -39,6 +39,7 @@ fn main() {
             catalog::spotify::spotify_search,
             catalog::spotify::spotify_playlist,
             catalog::spotify::open_music_link,
+            library::artwork::track_artwork,
             library::index::browse_library,
             library::index::analyze_track,
             library::index::collection_folder,

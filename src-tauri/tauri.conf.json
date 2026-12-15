@@ -14,7 +14,7 @@
       { "label": "main", "title": "Downmusic", "width": 1180, "height": 780, "minWidth": 740, "minHeight": 580 }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' https://usercontent.jamendo.com https://i.scdn.co https://image-cdn-ak.spotifycdn.com https://mosaic.scdn.co; style-src 'self'; object-src 'none'; base-uri 'none'"
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' blob: https://usercontent.jamendo.com https://i.scdn.co https://image-cdn-ak.spotifycdn.com https://mosaic.scdn.co; style-src 'self'; object-src 'none'; base-uri 'none'"
     }
   },
   "bundle": {

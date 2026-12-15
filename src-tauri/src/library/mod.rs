@@ -1,3 +1,4 @@
+pub mod artwork;
 pub mod engines;
 pub mod export;
 pub mod index;

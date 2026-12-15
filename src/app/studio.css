@@ -341,3 +341,21 @@ progress {
 .journal th:first-child,.journal td:first-child {width:96px}
 .journal th:nth-child(3),.journal th:nth-child(4) {width:100px}
 .journal th:last-child {width:26%}
+.library-grid .track > div { min-width: 0; }
+.artwork {
+  flex: 0 0 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: linear-gradient(140deg, var(--tone), #1c2038);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 650;
+}
+.artwork img { object-fit: cover; }
+.tone-0 { --tone: #1d8185; }
+.tone-1 { --tone: #8459b3; }
+.tone-2 { --tone: #ae4c78; }
+.tone-3 { --tone: #406ec1; }
+.tone-4 { --tone: #a1693b; }
