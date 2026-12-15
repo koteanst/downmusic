@@ -79,13 +79,26 @@ type Props = {
 };
 export function Player({ root, track, queue, playing, toggleRef, onPlaying, onSelect }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
+  const [muted, setMuted] = useState(false);
+  const volumeBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const slider = volumeBox.current!.querySelector(".level")!;
+    function wheel(event: Event) {
+      const e = event as WheelEvent;
+      if (e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      setVolume((old) => Math.max(0, Math.min(100, (muted ? 0 : old) - Math.sign(e.deltaY) * 2)));
+      setMuted(false);
+    }
+    slider.addEventListener("wheel", wheel, { passive: false });
+    return () => slider.removeEventListener("wheel", wheel);
+  }, [muted]);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState("");
   const [volume, setVolume] = useState(() =>
     Math.max(0, Math.min(100, Number(localStorage.getItem("player-volume") ?? 65))),
   );
-  const [muted, setMuted] = useState(false);
   const [retry, setRetry] = useState(0);
   const index = queue.findIndex((t) => t.path === track.path);
   const previous = index > 0 ? queue[index - 1] : undefined;
@@ -94,7 +107,8 @@ export function Player({ root, track, queue, playing, toggleRef, onPlaying, onSe
 
   useEffect(() => {
     const el = audio.current!;
-    el.volume = volume / 100;
+    // A quadratic gain curve preserves fine control at low listening levels.
+    el.volume = (volume / 100) ** 2;
     el.muted = muted;
     localStorage.setItem("player-volume", String(volume));
   }, [volume, muted, path]);
@@ -232,7 +246,7 @@ export function Player({ root, track, queue, playing, toggleRef, onPlaying, onSe
           <span>{timeLabel(Math.floor(duration || track.duration))}</span>
         </div>
       </div>
-      <div className="volume">
+      <div ref={volumeBox} className="volume">
         <button
           aria-label={muted || !volume ? "Включить звук" : "Выключить звук"}
           onClick={() => {
