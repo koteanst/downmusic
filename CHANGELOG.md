@@ -7,6 +7,14 @@
 - Play local tracks by clicking their artwork or initials in the library. Click again to pause or resume. The bottom player stays visible across tabs and offers seeking, elapsed time, volume, mute, previous and next controls.
 - Follow the current library folder and search results during playback. Advance automatically until the end of the list. Stream audio in bounded ranges from the selected local file. Format support depends on WebView2.
 
+- Save individual MP3s or selected tracks directly from Spotidown search and Spotify results. Choose the destination on the search page and remember it across restarts. Each queued track keeps its original folder.
+- Show queued, downloading, completed and failed tracks with artwork in Downloads. Retry failed tracks and resume after rate limiting with one transfer at a time. Queue history lasts for the current session.
+
+### Changed
+
+- Group Spotify, Jamendo and the diagnostic journal under Settings. Keep manual download tools available in Downloads.
+- Use rounded checkboxes with keyboard focus and reduced-motion support across the app.
+
 ## [0.2.2] - 2026-12-15
 
 ### Added

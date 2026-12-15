@@ -56,6 +56,49 @@ const t=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLT
   await sleep(300);
   assert(await evaluate("JSON.stringify(saved)===JSON.stringify(links)"));
   console.log("42 rows, rate-limit pause, retry, duplicate and exported order passed");
+  await evaluate("document.querySelector('.rail button').click()");
+  await page.evaluate(() => {
+    window.calls = [];
+    window.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
+      if (cmd === "plugin:dialog|open") return "second";
+      if (cmd === "spotidown_search")
+        return window.links
+          .slice(0, 4)
+          .map((source, i) => ({ source, title: "Track " + i, artist: "Artist", duration: 120 }));
+      if (cmd === "spotidown_group") {
+        window.calls.push(args.directory);
+        if (window.calls.length === 1) await new Promise((resolve) => (window.release = resolve));
+        return args.sources.map((filename, i) =>
+          window.calls.length === 2 && !i ? { Err: "[429] test" } : { Ok: { filename } },
+        );
+      }
+      return false;
+    };
+  });
+  await page.type('[aria-label="Поиск музыки"]', "Artist");
+  await click("Найти");
+  await page.waitForSelector(".save-track");
+  await page.click(".save-track");
+  await page.waitForSelector(".save-track.running");
+  await page.click(".destination");
+  await page.waitForFunction(() => document.querySelector(".destination").innerText.includes("second"));
+  await page.click(".discovery-table input");
+  await page.click(".save-track");
+  await page.waitForSelector(".save-track.waiting");
+  await page.evaluate(() => window.release());
+  await page.waitForSelector(".save-track.failed");
+  await click("Загрузки");
+  await page.click(".quick button");
+  await page.waitForFunction(() => document.querySelectorAll(".quick .saved").length === 2);
+  assert.deepEqual(await evaluate("calls"), ["test", "second", "second"]);
+  await click("Настройки");
+  await page.click(".settings-tabs button:nth-child(2)");
+  await page.waitForSelector(".setup", { visible: true });
+  assert.equal(
+    await evaluate("getComputedStyle(document.querySelector('.check input')).borderRadius"),
+    "6px",
+  );
+  console.log("Direct save, folder switch, rate-limit recovery and settings passed");
 } finally {
   await browser.close();
   server.httpServer.close();

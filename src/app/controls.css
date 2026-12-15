@@ -1,0 +1,215 @@
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  margin: 2px;
+  flex: none;
+  background: #101625;
+  border: 1.5px solid #596681;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+input[type="checkbox"]:enabled:hover {
+  border-color: var(--green);
+  box-shadow: 0 0 0 4px #73e8e215;
+}
+input[type="checkbox"]:checked {
+  background: linear-gradient(130deg, #87ffe7, #79cef7);
+  border-color: transparent;
+}
+input[type="checkbox"]::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border: solid #082129;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 0.16s;
+}
+input[type="checkbox"]:checked::after {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+.queue-count {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--green);
+  background: #193940;
+  border-radius: 15px;
+  padding: 2px 7px;
+}
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.settings-tabs button,
+button.destination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  text-align: left;
+  background: #151b29;
+  border: 1px solid #30384e;
+  border-radius: 14px;
+  font-weight: 600;
+}
+.settings-tabs button[aria-pressed="true"] {
+  background: linear-gradient(115deg, #19363c, #172637);
+  color: var(--green);
+  border-color: #397276;
+}
+.settings-tabs small,
+.destination small {
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+button.destination {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  width: 100%;
+  padding: 10px 15px;
+  font-size: 13px;
+}
+.destination span,
+.quick-item small,
+.quick-item strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.destination small {
+  margin: 0 0 3px;
+}
+.destination b,
+.destination svg {
+  color: var(--green);
+}
+.destination b {
+  font-weight: 550;
+}
+.discovery-table th:last-child,
+.spotify-results th:last-child {
+  width: 177px;
+}
+.discovery-table td:last-child {
+  white-space: nowrap;
+}
+.discovery-table .link-button {
+  margin-right: 5px;
+  vertical-align: middle;
+}
+button.save-track {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  gap: 7px;
+  width: 120px;
+  min-height: 34px;
+  padding: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #1a323d;
+  color: #89efe5;
+  border: 1px solid #28535f;
+}
+.save-track svg,
+.save-track i {
+  width: 16px;
+  height: 16px;
+}
+.save-track:disabled {
+  opacity: 1;
+}
+.save-track.running {
+  background: #232944;
+  color: #bac6ff;
+  border-color: #42497b;
+}
+.save-track i {
+  border: 2px solid #7c84e452;
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin-save 0.8s linear infinite;
+}
+@keyframes spin-save {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.save-track.saved,
+.save-track.waiting {
+  border-color: transparent;
+  background: transparent;
+}
+.save-track.waiting {
+  color: var(--muted);
+}
+.save-track.failed {
+  background: #382333;
+  border-color: #643749;
+  color: #ffabc1;
+}
+.warning {
+  color: #ffabc1;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  margin: 4px 0 0;
+}
+.quick {
+  margin-bottom: 20px;
+}
+.quick .control-row {
+  align-items: center;
+}
+.quick h2 {
+  margin: 0 auto 0 0;
+}
+.quick-list {
+  max-height: 44vh;
+  overflow: auto;
+}
+.quick-item {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 6px;
+  border-top: 1px solid var(--line);
+}
+.quick-item img {
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.quick-item small:last-child {
+  font-size: 11px;
+}
+@media (max-width: 980px) {
+  .settings-tabs button {
+    padding: 10px;
+    gap: 7px;
+  }
+  .settings-tabs small {
+    display: none;
+  }
+  .rail button {
+    gap: 8px;
+  }
+}
+@media (forced-colors: active) {
+  input[type="checkbox"] {
+    appearance: auto;
+  }
+  input[type="checkbox"]::after {
+    display: none;
+  }
+}

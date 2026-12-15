@@ -13,7 +13,11 @@ import { SpotifyPanel } from "../features/catalog/SpotifyPanel";
 import { LibraryPanel } from "../features/library/LibraryPanel";
 
 import {Signal,Icon} from "./Signal";
-const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["spotify", "Spotify"], ["jamendo", "Jamendo"], ["journal", "Журнал"]] as const;
+import { SettingsNav, type SettingsTab } from "../features/settings/SettingsNav";
+import { useQuickDownloads } from "../features/downloads/useQuickDownloads";
+import { QuickQueue } from "../features/downloads/QuickDownloads";
+
+const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["settings", "Настройки"]] as const;
 
 function duration(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -33,12 +37,16 @@ export function App() {
   const [batchFolder, setBatchFolder] = useState("");
   const [pending, setPending] = useState("");
   const [view, setView] = useState<typeof views[number][0]>("musicbrainz");
+  const [tab, setTab] = useState<SettingsTab>("spotify");
+  const settings = view === "settings" ? tab : null;
+  const queue = useQuickDownloads(folder, chooseFolder);
   const [request, setRequest] = useState<(DownloadRequest & { id: number }) | null>(null);
   const [externalBusy, setExternalBusy] = useState(false);
   const [jamendoCollection, setJamendoCollection] = useState("");
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const busy = Boolean(pending) || externalBusy || installingUpdate;
   const [notice, setNotice] = useState("");
+  const [folderError, setFolderError] = useState("");
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
 
@@ -88,14 +96,16 @@ export function App() {
   async function chooseFolder() {
     setPending("folder");
     setError("");
+    setFolderError("");
     try {
       const value = await open({ title: "Папка для музыки", directory: true });
       if (typeof value === "string") {
         setFolder(value);
         localStorage.setItem("download-folder", value);
+        return value;
       }
     } catch (reason) {
-      setError(String(reason));
+      setFolderError(String(reason));
     } finally {
       setPending("");
     }
@@ -147,25 +157,28 @@ export function App() {
     <main>
       <aside className="rail"><h1><i className="mark"><b/><b/><b/><b/><b/></i>Downmusic</h1><small>МЕДИАТЕКА</small>
         <nav className="control-row" aria-label="Разделы">
-          {views.map(([id, label]) => <button key={id} disabled={busy} aria-pressed={view === id} onClick={() => setView(id)}><Icon id={id}/>{label}</button>)}
-        </nav></aside><article><UpdateNotice busy={busy} onInstalling={setInstallingUpdate} />
+          {views.map(([id, label]) => <button key={id} disabled={busy} aria-pressed={view === id} onClick={() => setView(id)}><Icon id={id}/>{label}{id==="downloads" && queue.active>0 && <b className="queue-count">{queue.active}</b>}</button>)}
+        </nav></aside><article><UpdateNotice busy={busy || queue.active>0} onInstalling={setInstallingUpdate} />
       <div className="control-row app-toolbar"><strong>{views.find(([id])=>id===view)?.[1]}</strong>
-        <button className="folder" title={folder} disabled={busy} onClick={() => void chooseFolder()}><Icon id="folder"/><span>{folder || "Выбрать папку для музыки"}</span></button>
+        {view !== "musicbrainz" && <button className="folder" title={folder} disabled={busy} onClick={() => void chooseFolder()}><Icon id="folder"/><span>{folder || "Выбрать папку для музыки"}</span></button>}
       </div>
-      <div hidden={view !== "musicbrainz" || installingUpdate}><div className="hero"><Signal/><div><small>DOWNMUSIC  /  DISCOVERY</small><h2>Поиск музыки</h2><p>Треки, альбомы и плейлисты</p></div></div><MusicBrainzPanel onQueue={selection=>{if(!busy){setRequest({id:Date.now(),link:selection.tracks.map(t=>t.source).join("\n"),selection});setView("downloads")}}} /></div>
-      <div hidden={view !== "spotify" || installingUpdate}>
-        <SpotifyPanel root={folder} onDownload={(link, collection) => {
+      {settings && <SettingsNav tab={settings} disabled={busy} onChange={setTab}/>}
+      {folderError && <p className="message error" role="alert">{folderError}</p>}
+      <div hidden={view !== "musicbrainz" || installingUpdate}><div className="hero"><Signal/><div><small>DOWNMUSIC  /  DISCOVERY</small><h2>Поиск музыки</h2><p>Треки, альбомы и плейлисты</p></div></div><MusicBrainzPanel queue={queue} folder={folder} chooseFolder={chooseFolder} busy={busy}/></div>
+      <div hidden={settings !== "spotify" || installingUpdate}>
+        <SpotifyPanel queue={queue} root={folder} onDownload={(link, collection) => {
           if (busy) return;
           setRequest({ link, collection, id: Date.now() }); setView("downloads");
         }} />
       </div>
       <div hidden={view !== "downloads" || installingUpdate}>
+        <QuickQueue queue={queue}/>
         <EnginePanel key={request?.id ?? 0} root={folder} request={request} onBusy={setExternalBusy} />
       </div>
       <div hidden={view !== "library" || installingUpdate}>
         <LibraryPanel root={folder} active={view === "library" && !installingUpdate} />
       </div>
-      <div hidden={view !== "jamendo" || installingUpdate}>
+      <div hidden={settings !== "jamendo" || installingUpdate}>
       <section className="setup" aria-label="Настройки Jamendo">
         <label className="field">
           <span>Jamendo Client ID</span>
@@ -264,7 +277,7 @@ export function App() {
         </aside>
       </div>
       </div>
-    {view==="journal" && !installingUpdate && <Journal/>}
+    {settings==="journal" && !installingUpdate && <Journal/>}
     </article></main>
   );
 }

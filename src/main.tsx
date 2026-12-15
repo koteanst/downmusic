@@ -8,3 +8,4 @@ import {recordFailure} from "./features/diagnostics/commands";
 window.addEventListener("error",recordFailure);
 window.addEventListener("unhandledrejection",recordFailure);
 createRoot(document.getElementById("root")!).render(<App />);
+import "./app/controls.css";

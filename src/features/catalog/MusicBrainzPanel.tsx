@@ -5,8 +5,16 @@ import { timeLabel, type TrackFields } from "../library/model";
 
 type Page = { tracks: TrackFields[]; nextOffset: number | null; provider: string };
 
-import type { PickList } from "../downloads/SpotidownQueue";
-export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => void }) {
+import type { QuickDownloads } from "../downloads/useQuickDownloads";
+import { SaveButton } from "../downloads/QuickDownloads";
+import { Icon } from "../../app/Signal";
+
+export function MusicBrainzPanel({ queue, folder, chooseFolder, busy }: {
+  queue: QuickDownloads;
+  folder: string;
+  chooseFolder: () => Promise<string | undefined>;
+  busy: boolean;
+}) {
   const [picked, setPicked] = useState<number[]>([]);
   const [history, setHistory] = useState<string[]>(() =>
     JSON.parse(localStorage.getItem("recent-search") || "[]"),
@@ -22,6 +30,11 @@ export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => voi
   const [provider, setProvider] = useState("");
   const canDownload = provider === "Spotidown";
   const [choice, setChoice] = useState("spotidown");
+
+  const eligible = rows.filter((row,i) => {
+    const job = queue.find(row);
+    return row.source && (!picked.length || picked.includes(i)) && (!job || job.state==="failed");
+  });
 
   async function search(offset: number, text: string, catalog = choice) {
     setPending(true);
@@ -99,6 +112,13 @@ export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => voi
           {pending ? "Поиск…" : "Найти"}
         </button>
       </form>
+      {choice==="spotidown" && (
+        <button className="destination" title={folder} disabled={busy} onClick={()=>void chooseFolder()}>
+          <Icon id="folder"/><span><small>Сохранять MP3 в</small>{folder || "Выберите папку для музыки"}</span>
+          <b>{folder ? "Изменить" : "Выбрать"}</b>
+        </button>
+      )}
+      {queue.limited && <p role="alert" className="message">Лимит запросов Spotidown. Продолжите позже в разделе «Загрузки».</p>}
       {!rows.length && !pending && (
         <div className="suggest">
           <small>{history.length ? "Недавние запросы" : "Попробуйте найти"}</small>
@@ -139,11 +159,10 @@ export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => voi
               </button>
               <button
                 className="primary"
-                onClick={() =>
-                  onQueue({ tracks: picked.length ? rows.filter((_, i) => picked.includes(i)) : rows })
-                }
+                disabled={busy || queue.limited || !eligible.length}
+                onClick={() => void queue.save(eligible)}
               >
-                В загрузки · {picked.length || rows.length}
+                {eligible.length ? (picked.length ? "Скачать выбранные" : "Скачать все") + " · " + eligible.length : "Добавлено"}
               </button>
             </>
           )}
@@ -180,7 +199,7 @@ export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => voi
                 <th>#</th>
                 <th>Трек</th>
                 <th>Время</th>
-                <th>Источник</th>
+                <th>{canDownload ? "Загрузка" : "Источник"}</th>
               </tr>
             </thead>
             <tbody>
@@ -208,25 +227,24 @@ export function MusicBrainzPanel({ onQueue }: { onQueue: (list: PickList) => voi
                       <div>
                         <strong>{row.title}</strong>
                         <small>{[row.artist, row.album, row.year].filter(Boolean).join(" · ")}</small>
+                      {canDownload && queue.find(row)?.error && <p className="warning">{queue.find(row)?.error}</p>}
                       </div>
                     </div>
                   </td>
                   <td>{row.duration ? timeLabel(row.duration) : "—"}</td>
                   <td>
                     <button
-                      className="link-button"
+                      className="link-button" title="Открыть источник" aria-label="Открыть источник"
                       onClick={() =>
                         void invoke("open_music_link", { link: row.source }).catch((error) =>
                           setMessage(String(error)),
                         )
                       }
                     >
-                      Открыть ↗
+                      {canDownload ? "↗" : "Открыть ↗"}
                     </button>
                     {canDownload && (
-                      <button className="link-button" onClick={() => onQueue({ tracks: [row] })}>
-                        Скачать
-                      </button>
+                      <SaveButton track={row} queue={queue}/>
                     )}
                   </td>
                 </tr>
