@@ -4,6 +4,9 @@
 
 ### Added
 
+- Integrate minimize, maximize, restore and close controls into the section header. Drag the header to move the window or double-click to toggle maximization.
+- Keep navigation and window controls visible while scrolling. Separate the workspace from the shared sidebar and title bar with a rounded border.
+
 - Play local tracks by clicking their artwork or initials in the library. Click again to pause or resume. The bottom player stays visible across tabs and offers seeking, elapsed time, volume, mute, previous and next controls.
 - Follow the current library folder and search results during playback. Advance automatically until the end of the list. Stream audio in bounded ranges from the selected local file. Format support depends on WebView2.
 

@@ -253,7 +253,6 @@ button.save-track {
 article:has(.library-view:not([hidden])) {
   display: flex;
   flex-direction: column;
-  min-height: var(--viewport, 100vh);
 }
 .library-view:not([hidden]),
 .library-panel,

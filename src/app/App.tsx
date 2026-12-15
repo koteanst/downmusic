@@ -1,7 +1,8 @@
+import { WindowControls } from "./WindowControls";
 import { Channel, invoke } from "../features/diagnostics/commands";
 import { Journal } from "../features/diagnostics/Journal";
 import { open } from "@tauri-apps/plugin-dialog";
-import { useState } from "react";
+import { useRef, useLayoutEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Page, Track } from "../features/catalog/model";
 import type { DownloadUpdate } from "../features/downloads/model";
@@ -38,6 +39,7 @@ export function App() {
   const [batchFolder, setBatchFolder] = useState("");
   const [pending, setPending] = useState("");
   const [view, setView] = useState<typeof views[number][0]>("musicbrainz");
+  const content=useRef<HTMLElement>(null);
   const [tab, setTab] = useState<SettingsTab>("general");
   const {scale,max,adjust}=useScale();
   const [recentFolders,setRecentFolders]=useState<string[]>(()=>JSON.parse(localStorage.getItem("recent-folders")||"[]"));
@@ -47,6 +49,7 @@ export function App() {
     setRecentFolders(next);
     localStorage.setItem("recent-folders",JSON.stringify(next));
   }
+  useLayoutEffect(() => { content.current?.scrollTo(0, 0); }, [view, tab]);
   const settings = view === "settings" ? tab : null;
   const queue = useQuickDownloads(folder, chooseFolder);
   const [request, setRequest] = useState<(DownloadRequest & { id: number }) | null>(null);
@@ -165,16 +168,18 @@ export function App() {
 
   return (
     <main>
-      <aside className="rail"><h1><i className="mark"><b/><b/><b/><b/><b/></i>Downmusic</h1><small>МЕДИАТЕКА</small>
+      <aside className="rail"><h1 data-tauri-drag-region><i className="mark"><b/><b/><b/><b/><b/></i>Downmusic</h1><small>МЕДИАТЕКА</small>
         <nav className="control-row" aria-label="Разделы">
           {views.map(([id, label]) => <button key={id} disabled={busy} aria-pressed={view === id} onClick={() => setView(id)}><Icon id={id}/>{label}{id==="downloads" && queue.active>0 && <b className="queue-count">{queue.active}</b>}</button>)}
         </nav>
         {settings && <SettingsNav tab={settings} disabled={busy} onChange={setTab}/>}
       </aside>
-      <article>
-      <div className="control-row app-toolbar"><strong>{views.find(([id])=>id===view)?.[1]}{settings && " / "+tabs.find(([id])=>id===settings)?.[1]}</strong>
+      <header className="control-row app-toolbar" data-tauri-drag-region>
+        <strong data-tauri-drag-region>{views.find(([id])=>id===view)?.[1]}{settings && " / "+tabs.find(([id])=>id===settings)?.[1]}</strong>
         {view !== "musicbrainz" && !settings && <button className="folder" title={folder} disabled={busy} onClick={() => void chooseFolder()}><Icon id="folder"/><span>{folder || "Выбрать папку для музыки"}</span></button>}
-      </div>
+        <WindowControls/>
+      </header>
+      <article ref={content}>
       <UpdateNotice visible={settings==="updates"} busy={busy || queue.active>0} onInstalling={setInstallingUpdate} />
       {settings==="general" && <section className="panel workspace-panel">
         <h2>Быстрая загрузка</h2>

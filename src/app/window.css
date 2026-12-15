@@ -1,0 +1,110 @@
+body {
+  background: #10131e;
+  overflow: hidden;
+}
+main {
+  height: var(--viewport, 100vh);
+  grid-template-rows: 60px minmax(0, 1fr);
+  grid-template-areas: "rail title" "rail content";
+}
+body:has(.player) main {
+  height: calc(var(--viewport, 100vh) - 100px);
+}
+.rail {
+  grid-area: rail;
+  position: static;
+  height: auto;
+  border: 0;
+  background: none;
+  padding-top: 13px;
+}
+.rail h1 {
+  user-select: none;
+}
+header.app-toolbar {
+  grid-area: title;
+  margin: 0;
+  padding: 0 12px 0 clamp(18px, 3vw, 48px);
+  flex-wrap: nowrap;
+  gap: 12px;
+  user-select: none;
+}
+.app-toolbar strong {
+  margin-right: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-toolbar .folder {
+  max-width: 46%;
+  min-width: 0;
+  min-height: 34px;
+  padding-block: 5px;
+  white-space: nowrap;
+}
+.window-controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  position: relative;
+}
+.window-controls small {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 10;
+  white-space: nowrap;
+  background: #382333;
+  color: #ffabc1;
+  padding: 8px;
+  border-radius: 8px;
+}
+.window-controls button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #b6c1da;
+}
+.window-controls button:hover:enabled {
+  color: var(--green);
+  background: #1b353e;
+  border-color: #28525b;
+  transform: none;
+}
+.window-controls button:last-child:hover:enabled {
+  color: #ffb7c4;
+  background: #472236;
+  border-color: #71344b;
+}
+.window-controls button:active:enabled {
+  transform: scale(0.93);
+}
+article {
+  grid-area: content;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  border-radius: 23px 0 0 0;
+  border-top: 1px solid #38435d;
+  border-left: 1px solid #30394f;
+  background: radial-gradient(ellipse at 72% 0, #171930, transparent 64%), #0b0e16;
+  padding-block: 20px;
+}
+@media (max-width: 980px) {
+  .rail {
+    padding-top: 13px;
+  }
+  .window-controls button {
+    width: 34px;
+  }
+  header.app-toolbar {
+    gap: 6px;
+    padding-right: 8px;
+  }
+}

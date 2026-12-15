@@ -1,9 +1,3 @@
-body:has(.player) article {
-  padding-bottom: 126px;
-}
-body:has(.player) .rail {
-  height: calc(var(--viewport,100vh) - 100px);
-}
 .library-grid button.cover-play,
 .cover-play .artwork {
   width: 44px;
