@@ -26,6 +26,8 @@ export const Signal = memo(function Signal() {
 });
 
 const icons = {
+  general: "M3 11l9-8 9 8M5 10v11h5v-7h4v7h5V10",
+  updates: "M20 4v6h-6M4 20v-6h6M4 10a8 8 0 0 1 16 0M20 14a8 8 0 0 1-16 0",
   settings: "M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
   done: "M4 12l5 5 11-11",
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2",

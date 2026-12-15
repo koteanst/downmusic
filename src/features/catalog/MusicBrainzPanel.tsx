@@ -7,12 +7,18 @@ type Page = { tracks: TrackFields[]; nextOffset: number | null; provider: string
 
 import type { QuickDownloads } from "../downloads/useQuickDownloads";
 import { SaveButton } from "../downloads/QuickDownloads";
-import { Icon } from "../../app/Signal";
+import { BatchDialog } from "../downloads/BatchDialog";
+import { useRowSelection } from "../selection/useRowSelection";
 
-export function MusicBrainzPanel({ queue, folder, chooseFolder, busy }: {
+export function MusicBrainzPanel({
+  queue,
+  folders,
+  remember,
+  busy,
+}: {
   queue: QuickDownloads;
-  folder: string;
-  chooseFolder: () => Promise<string | undefined>;
+  folders: string[];
+  remember: (path: string) => void;
   busy: boolean;
 }) {
   const [picked, setPicked] = useState<number[]>([]);
@@ -31,12 +37,17 @@ export function MusicBrainzPanel({ queue, folder, chooseFolder, busy }: {
   const canDownload = provider === "Spotidown";
   const [choice, setChoice] = useState("spotidown");
 
-  const eligible = rows.filter((row,i) => {
-    const job = queue.find(row);
-    return row.source && (!picked.length || picked.includes(i)) && (!job || job.state==="failed");
-  });
+  const [batchFolder, setBatchFolder] = useState("");
+  const [dialog, setDialog] = useState(false);
+  const selection = useRowSelection(
+    rows.map((_, i) => i),
+    picked,
+    setPicked,
+  );
+  const eligible = rows.filter((row, i) => row.source && (!picked.length || picked.includes(i)));
 
   async function search(offset: number, text: string, catalog = choice) {
+    setBatchFolder("");
     setPending(true);
     setMessage("");
     try {
@@ -99,6 +110,7 @@ export function MusicBrainzPanel({ queue, folder, chooseFolder, busy }: {
           onChange={(event) => {
             setMessage("");
             setChoice(event.target.value);
+            setPicked([]);
             setRows([]);
             setNextOffset(null);
             setProvider("");
@@ -112,13 +124,28 @@ export function MusicBrainzPanel({ queue, folder, chooseFolder, busy }: {
           {pending ? "Поиск…" : "Найти"}
         </button>
       </form>
-      {choice==="spotidown" && (
-        <button className="destination" title={folder} disabled={busy} onClick={()=>void chooseFolder()}>
-          <Icon id="folder"/><span><small>Сохранять MP3 в</small>{folder || "Выберите папку для музыки"}</span>
-          <b>{folder ? "Изменить" : "Выбрать"}</b>
-        </button>
+      {dialog && (
+        <BatchDialog
+          queue={queue}
+          tracks={eligible}
+          folders={folders}
+          remember={remember}
+          close={(path) => {
+            if (path) setBatchFolder(path);
+            setDialog(false);
+          }}
+        />
       )}
-      {queue.limited && <p role="alert" className="message">Лимит запросов Spotidown. Продолжите позже в разделе «Загрузки».</p>}
+      {batchFolder && (
+        <small role="status">
+          Папка последней загрузки · {batchFolder} · Подробности в разделе «Загрузки»
+        </small>
+      )}
+      {queue.limited && (
+        <p role="alert" className="message">
+          Лимит запросов Spotidown. Продолжите позже в разделе «Загрузки».
+        </p>
+      )}
       {!rows.length && !pending && (
         <div className="suggest">
           <small>{history.length ? "Недавние запросы" : "Попробуйте найти"}</small>
@@ -160,9 +187,11 @@ export function MusicBrainzPanel({ queue, folder, chooseFolder, busy }: {
               <button
                 className="primary"
                 disabled={busy || queue.limited || !eligible.length}
-                onClick={() => void queue.save(eligible)}
+                onClick={() => setDialog(true)}
               >
-                {eligible.length ? (picked.length ? "Скачать выбранные" : "Скачать все") + " · " + eligible.length : "Добавлено"}
+                {eligible.length
+                  ? (picked.length ? "Скачать выбранные" : "Скачать все") + " · " + eligible.length
+                  : "Добавлено"}
               </button>
             </>
           )}
@@ -202,7 +231,7 @@ export function MusicBrainzPanel({ queue, folder, chooseFolder, busy }: {
                 <th>{canDownload ? "Загрузка" : "Источник"}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody {...(canDownload ? selection : {})}>
               {rows.map((row, index) => (
                 <tr key={index}>
                   <td>
@@ -227,14 +256,18 @@ export function MusicBrainzPanel({ queue, folder, chooseFolder, busy }: {
                       <div>
                         <strong>{row.title}</strong>
                         <small>{[row.artist, row.album, row.year].filter(Boolean).join(" · ")}</small>
-                      {canDownload && queue.find(row)?.error && <p className="warning">{queue.find(row)?.error}</p>}
+                        {canDownload && queue.find(row)?.error && (
+                          <p className="warning">{queue.find(row)?.error}</p>
+                        )}
                       </div>
                     </div>
                   </td>
                   <td>{row.duration ? timeLabel(row.duration) : "—"}</td>
                   <td>
                     <button
-                      className="link-button" title="Открыть источник" aria-label="Открыть источник"
+                      className="link-button"
+                      title="Открыть источник"
+                      aria-label="Открыть источник"
                       onClick={() =>
                         void invoke("open_music_link", { link: row.source }).catch((error) =>
                           setMessage(String(error)),
@@ -243,9 +276,7 @@ export function MusicBrainzPanel({ queue, folder, chooseFolder, busy }: {
                     >
                       {canDownload ? "↗" : "Открыть ↗"}
                     </button>
-                    {canDownload && (
-                      <SaveButton track={row} queue={queue}/>
-                    )}
+                    {canDownload && <SaveButton track={row} queue={queue} />}
                   </td>
                 </tr>
               ))}

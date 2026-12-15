@@ -1,3 +1,4 @@
+import { streams } from "./BatchDialog";
 import { invoke } from "../diagnostics/commands";
 import { useEffect, useRef, useState } from "react";
 import type { DownloadUpdate, SavedTrack } from "./model";
@@ -147,9 +148,7 @@ export function SpotidownQueue({
             disabled={running}
             onChange={(event) => setParallel(Number(event.target.value))}
           >
-            <option value={1}>1 трек</option>
-            <option value={2}>2 трека</option>
-            <option value={3}>3 трека</option>
+            {streams.map(n=><option key={n} value={n}>{n}</option>)}
           </select>
         </label>
         {running ? (

@@ -1,3 +1,4 @@
+import { testWorkspace } from "./workspace-test.mjs";
 import puppeteer from "puppeteer-core";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -80,9 +81,12 @@ const t=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLT
   await page.waitForSelector(".save-track");
   await page.click(".save-track");
   await page.waitForSelector(".save-track.running");
+  await click("Настройки");
   await page.click(".destination");
   await page.waitForFunction(() => document.querySelector(".destination").innerText.includes("second"));
+  await evaluate("document.querySelector('.rail button').click()");
   await page.click(".discovery-table input");
+  assert(await evaluate("document.querySelector('.discovery-table input').checked"));
   await page.click(".save-track");
   await page.waitForSelector(".save-track.waiting");
   await page.evaluate(() => window.release());
@@ -92,13 +96,14 @@ const t=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLT
   await page.waitForFunction(() => document.querySelectorAll(".quick .saved").length === 2);
   assert.deepEqual(await evaluate("calls"), ["test", "second", "second"]);
   await click("Настройки");
-  await page.click(".settings-tabs button:nth-child(2)");
+  await page.click(".settings-tabs button:nth-child(3)");
   await page.waitForSelector(".setup", { visible: true });
   assert.equal(
     await evaluate("getComputedStyle(document.querySelector('.check input')).borderRadius"),
     "6px",
   );
   console.log("Direct save, folder switch, rate-limit recovery and settings passed");
+  await testWorkspace(browser, server.resolvedUrls.local[0]);
 } finally {
   await browser.close();
   server.httpServer.close();

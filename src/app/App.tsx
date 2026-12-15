@@ -13,7 +13,8 @@ import { SpotifyPanel } from "../features/catalog/SpotifyPanel";
 import { LibraryPanel } from "../features/library/LibraryPanel";
 
 import {Signal,Icon} from "./Signal";
-import { SettingsNav, type SettingsTab } from "../features/settings/SettingsNav";
+import { useScale } from "../features/settings/useScale";
+import { SettingsNav, tabs, type SettingsTab } from "../features/settings/SettingsNav";
 import { useQuickDownloads } from "../features/downloads/useQuickDownloads";
 import { QuickQueue } from "../features/downloads/QuickDownloads";
 
@@ -37,7 +38,15 @@ export function App() {
   const [batchFolder, setBatchFolder] = useState("");
   const [pending, setPending] = useState("");
   const [view, setView] = useState<typeof views[number][0]>("musicbrainz");
-  const [tab, setTab] = useState<SettingsTab>("spotify");
+  const [tab, setTab] = useState<SettingsTab>("general");
+  const {scale,max,adjust}=useScale();
+  const [recentFolders,setRecentFolders]=useState<string[]>(()=>JSON.parse(localStorage.getItem("recent-folders")||"[]"));
+  const folders=[...new Set([folder,...recentFolders])].filter(Boolean);
+  function remember(path:string){
+    const next=[...new Set([path,...folders])].slice(0,12);
+    setRecentFolders(next);
+    localStorage.setItem("recent-folders",JSON.stringify(next));
+  }
   const settings = view === "settings" ? tab : null;
   const queue = useQuickDownloads(folder, chooseFolder);
   const [request, setRequest] = useState<(DownloadRequest & { id: number }) | null>(null);
@@ -100,6 +109,7 @@ export function App() {
     try {
       const value = await open({ title: "Папка для музыки", directory: true });
       if (typeof value === "string") {
+        remember(value);
         setFolder(value);
         localStorage.setItem("download-folder", value);
         return value;
@@ -158,13 +168,30 @@ export function App() {
       <aside className="rail"><h1><i className="mark"><b/><b/><b/><b/><b/></i>Downmusic</h1><small>МЕДИАТЕКА</small>
         <nav className="control-row" aria-label="Разделы">
           {views.map(([id, label]) => <button key={id} disabled={busy} aria-pressed={view === id} onClick={() => setView(id)}><Icon id={id}/>{label}{id==="downloads" && queue.active>0 && <b className="queue-count">{queue.active}</b>}</button>)}
-        </nav></aside><article><UpdateNotice busy={busy || queue.active>0} onInstalling={setInstallingUpdate} />
-      <div className="control-row app-toolbar"><strong>{views.find(([id])=>id===view)?.[1]}</strong>
-        {view !== "musicbrainz" && <button className="folder" title={folder} disabled={busy} onClick={() => void chooseFolder()}><Icon id="folder"/><span>{folder || "Выбрать папку для музыки"}</span></button>}
+        </nav>
+        {settings && <SettingsNav tab={settings} disabled={busy} onChange={setTab}/>}
+      </aside>
+      <article>
+      <div className="control-row app-toolbar"><strong>{views.find(([id])=>id===view)?.[1]}{settings && " / "+tabs.find(([id])=>id===settings)?.[1]}</strong>
+        {view !== "musicbrainz" && !settings && <button className="folder" title={folder} disabled={busy} onClick={() => void chooseFolder()}><Icon id="folder"/><span>{folder || "Выбрать папку для музыки"}</span></button>}
       </div>
-      {settings && <SettingsNav tab={settings} disabled={busy} onChange={setTab}/>}
+      <UpdateNotice visible={settings==="updates"} busy={busy || queue.active>0} onInstalling={setInstallingUpdate} />
+      {settings==="general" && <section className="panel workspace-panel">
+        <h2>Быстрая загрузка</h2>
+        <button className="destination" title={folder} disabled={busy} onClick={()=>void chooseFolder()}>
+          <Icon id="folder"/><span><small>Папка для музыки и библиотеки</small>{folder || "Выберите папку для музыки"}</span>
+          <b>{folder ? "Изменить" : "Выбрать"}</b>
+        </button>
+        <h2>Масштаб интерфейса</h2>
+        <div className="control-row">
+          <button aria-label="Уменьшить" disabled={scale<=75} onClick={()=>adjust(-5)}>−</button>
+          <button title="Сбросить масштаб" onClick={()=>adjust(0)}>{scale}%</button>
+          <button aria-label="Увеличить" disabled={scale>=max} onClick={()=>adjust(5)}>+</button>
+        </div>
+        <small>Ctrl + / Ctrl − · Сброс Ctrl 0 · Диапазон 75–{max}%</small>
+      </section>}
       {folderError && <p className="message error" role="alert">{folderError}</p>}
-      <div hidden={view !== "musicbrainz" || installingUpdate}><div className="hero"><Signal/><div><small>DOWNMUSIC  /  DISCOVERY</small><h2>Поиск музыки</h2><p>Треки, альбомы и плейлисты</p></div></div><MusicBrainzPanel queue={queue} folder={folder} chooseFolder={chooseFolder} busy={busy}/></div>
+      <div hidden={view !== "musicbrainz" || installingUpdate}><div className="hero"><Signal/><div><small>DOWNMUSIC  /  DISCOVERY</small><h2>Поиск музыки</h2><p>Треки, альбомы и плейлисты</p></div></div><MusicBrainzPanel queue={queue} folders={folders} remember={remember} busy={busy}/></div>
       <div hidden={settings !== "spotify" || installingUpdate}>
         <SpotifyPanel queue={queue} root={folder} onDownload={(link, collection) => {
           if (busy) return;
@@ -175,7 +202,7 @@ export function App() {
         <QuickQueue queue={queue}/>
         <EnginePanel key={request?.id ?? 0} root={folder} request={request} onBusy={setExternalBusy} />
       </div>
-      <div hidden={view !== "library" || installingUpdate}>
+      <div className="library-view" hidden={view !== "library" || installingUpdate}>
         <LibraryPanel root={folder} active={view === "library" && !installingUpdate} />
       </div>
       <div hidden={settings !== "jamendo" || installingUpdate}>

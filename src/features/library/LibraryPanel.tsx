@@ -1,3 +1,4 @@
+import { useRowSelection } from "../selection/useRowSelection";
 import { TrackArtwork } from "./TrackArtwork";
 import { invoke } from "../diagnostics/commands";
 import { Player, Glyph } from "../player/Player";
@@ -20,6 +21,7 @@ export function LibraryPanel({ root, active }: { root: string; active: boolean }
   const visible = tracks.filter((track) =>
     (directory === null || (directory === "" ? !track.folder : track.folder === directory || track.folder.startsWith(directory + "/"))) &&
     (track.title + " " + track.artist + " " + track.album + " " + track.path).toLowerCase().includes(query.trim().toLowerCase()));
+  const selection=useRowSelection(visible.map(t=>t.path),checked,setChecked);
   const selected = visible.filter((track) => checked.includes(track.path)).map((track) => ({ ...track, ...results[track.path] }));
   const folders = [...new Set(tracks.flatMap((track) => track.folder ? track.folder.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/")) : [""]))].sort();
 
@@ -68,7 +70,7 @@ export function LibraryPanel({ root, active }: { root: string; active: boolean }
     setBusy(false);
   }
 
-  return <section className="panel workspace-panel">
+  return <section className="panel workspace-panel library-panel">
     {current && <Player root={root} track={current} queue={visible} playing={playing} toggleRef={toggleRef} onPlaying={setPlaying} onSelect={setCurrent}/>}
     <h2>Локальная библиотека</h2>
     {!root ? <p className="hint">Выберите папку для музыки.</p> : <>
@@ -91,7 +93,7 @@ export function LibraryPanel({ root, active }: { root: string; active: boolean }
               onChange={(event) => setChecked(event.target.checked ? [...new Set([...checked, ...visible.map((row) => row.path)])] :
                 checked.filter((path) => !visible.some((row) => row.path === path)))} /></th>
               <th>Трек</th><th>Формат</th><th>Время</th><th>BPM</th><th>Ключ</th></tr></thead>
-            <tbody>{visible.map((row) => {
+            <tbody {...selection}>{visible.map((row) => {
               const values = { ...row, ...results[row.path] };
               const selectedTrack=current?.path===row.path;
               const pause=selectedTrack && playing;

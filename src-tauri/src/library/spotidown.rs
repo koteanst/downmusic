@@ -157,8 +157,8 @@ pub async fn spotidown_group(
     .await)
 }
 fn validate_group(sources: &[String]) -> Result<(), String> {
-    if !(1..=3).contains(&sources.len()) {
-        return Err("Допустимо от одного до трёх треков.".into());
+    if !(1..=8).contains(&sources.len()) {
+        return Err("Допустимо от одного до восьми треков.".into());
     }
     for (i, s) in sources.iter().enumerate() {
         track_id(s)?;
@@ -248,8 +248,8 @@ mod tests {
     use super::*;
     #[test]
     fn limits_group_size_and_rejects_duplicate_sources() {
-        let links: Vec<_> = (0..4).map(|n| format!("{PREFIX}{n:022}")).collect();
-        assert!(validate_group(&links[..3]).is_ok());
+        let links: Vec<_> = (0..9).map(|n| format!("{PREFIX}{n:022}")).collect();
+        assert!(validate_group(&links[..8]).is_ok());
         assert!(validate_group(&[]).is_err());
         assert!(validate_group(&links).is_err());
         assert!(validate_group(&[links[0].clone(), links[0].clone()]).is_err());

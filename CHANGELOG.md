@@ -10,7 +10,16 @@
 - Save individual MP3s or selected tracks directly from Spotidown search and Spotify results. Choose the destination on the search page and remember it across restarts. Each queued track keeps its original folder.
 - Show queued, downloading, completed and failed tracks with artwork in Downloads. Retry failed tracks and resume after rate limiting with one transfer at a time. Queue history lasts for the current session.
 
+- Select tracks in search and the library by clicking rows or dragging across a range. Drag back to shrink it. Keep artwork and action buttons independent.
+- Choose a recent or new destination and one to eight parallel transfers before starting a search batch. Retain the default folder for single-click downloads.
+- Adjust player volume with the mouse wheel in two-point steps. Apply a quadratic gain curve for finer control at low levels.
+- Use Ctrl plus, Ctrl minus and Ctrl zero to change or reset the interface scale. Remember the preferred scale and constrain it to available logical window width.
+- Expand Settings in the sidebar. Manage the default music folder and zoom under General and check for updates under Updates. Show a dismissible prompt on startup when a newer version is available.
+
 ### Changed
+
+- Fill wide windows and expand the library table to use available height. Keep space for the player and export controls.
+- Allow up to eight concurrent Spotidown transfers in manual and batch downloads. Keep three as the default.
 
 - Group Spotify, Jamendo and the diagnostic journal under Settings. Keep manual download tools available in Downloads.
 - Use rounded checkboxes with keyboard focus and reduced-motion support across the app.
