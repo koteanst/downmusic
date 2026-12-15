@@ -2,17 +2,16 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Added
 
 - Integrate minimize, maximize, restore and close controls into the section header. Drag the header to move the window or double-click to toggle maximization.
 - Keep navigation and window controls visible while scrolling. Separate the workspace from the shared sidebar and title bar with a rounded border.
-
 - Play local tracks by clicking their artwork or initials in the library. Click again to pause or resume. The bottom player stays visible across tabs and offers seeking, elapsed time, volume, mute, previous and next controls.
 - Follow the current library folder and search results during playback. Advance automatically until the end of the list. Stream audio in bounded ranges from the selected local file. Format support depends on WebView2.
-
-- Save individual MP3s or selected tracks directly from Spotidown search and Spotify results. Choose the destination on the search page and remember it across restarts. Each queued track keeps its original folder.
+- Save individual MP3s or selected tracks directly from Spotidown search and Spotify results. Set the default folder in Settings → General. The app remembers it across restarts. Each queued track keeps its original folder.
 - Show queued, downloading, completed and failed tracks with artwork in Downloads. Retry failed tracks and resume after rate limiting with one transfer at a time. Queue history lasts for the current session.
-
 - Select tracks in search and the library by clicking rows or dragging across a range. Drag back to shrink it. Keep artwork and action buttons independent.
 - Choose a recent or new destination and one to eight parallel transfers before starting a search batch. Retain the default folder for single-click downloads.
 - Adjust player volume with the mouse wheel in two-point steps. Apply a quadratic gain curve for finer control at low levels.
@@ -22,12 +21,14 @@
 ### Changed
 
 - Align the section heading with evenly padded workspace panels. Use a single music note design for the header and Windows icon. Allow window dragging from the entire logo.
-
 - Fill wide windows and expand the library table to use available height. Keep space for the player and export controls.
 - Allow up to eight concurrent Spotidown transfers in manual and batch downloads. Keep three as the default.
-
 - Group Spotify, Jamendo and the diagnostic journal under Settings. Keep manual download tools available in Downloads.
 - Use rounded checkboxes with keyboard focus and reduced-motion support across the app.
+
+### Upgrade
+
+- Installed Windows x64 builds can update through the signed GitHub release. Portable users can replace the previous executable with the new portable build. Existing library files and download folder preferences are preserved.
 
 ## [0.2.2] - 2026-12-15
 
