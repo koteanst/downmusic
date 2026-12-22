@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- Open **Анализ** to search the local music library and visualize decoded audio as a waveform. Play, seek, and jump to estimated sound changes without sending audio to a server.
+- Estimate BPM, show a constant-tempo 4/4 grid of 8, 16, or 32 bars, and correct the phrase origin at the playhead. Energy-change markers are suggestions, not recognized verses or choruses. If tempo is uncertain, the waveform remains available without the grid.
+
+### Changed
+
+- Check the selected library before built-in playlist and quick downloads. Reuse unambiguous readable recordings, show the already-downloaded count, and preserve repeat positions and paths in M3U8 playlists. Uncertain versions and incomplete files are not silently treated as complete.
+- Remove ordinary comments from new app-owned MP3 and FLAC files. Preserve source, license/attribution, existing artwork, audio frames, and technical playback metadata. Existing files are not rewritten.
+- Test local reuse, tag cleanup, waveform processing, and Windows portable packaging with synthetic audio fixtures.
+
+### Upgrade
+
+- Installed Windows x64 builds can update through the signed GitHub release. The music folder, existing files and preferences remain unchanged. The portable EXE is also available.
+- External spotDL and streamrip retain their own download and metadata handling. MP3 completeness without a frame count is approximate when the original duration is known; ambiguous files require manual review.
+- Phrase markers assume a steady tempo and 4/4. Verify phrasing by listening, particularly on recordings with tempo changes or unusual meter.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added
