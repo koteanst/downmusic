@@ -39,3 +39,14 @@ git push origin refs/tags/vX.Y.Z
 ```
 
 The Windows release workflow reads the same section from `CHANGELOG.md` and checks it against the annotation. It prepares a signed draft release for review.
+
+## Explicit publication from main
+
+For a release that the repository owner explicitly wants published, change
+`.github/release-request.json` on main to the new stable tag and `"publish": true`
+in the version/changelog release commit. The release workflow creates the annotated
+tag from that commit, verifies the version and annotation, tests and signs the
+Windows builds, checks the installer/manifest/signature pair, and publishes only
+the matching complete draft. It will not move a tag or edit an existing published
+release. Ordinary tag pushes still prepare drafts for review; ordinary pushes to
+main that do not change the release request only run CI.

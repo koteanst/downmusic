@@ -3,6 +3,8 @@ name: Windows release
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['.github/release-request.json']
 
 permissions:
   contents: read
@@ -14,11 +16,54 @@ concurrency:
   group: windows-release-${{ github.ref }}
 
 jobs:
-  build:
-    runs-on: windows-latest
+  prepare-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.request.outputs.tag }}
+      publish: ${{ steps.request.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Validate explicit release request or pushed tag
+        id: request
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+            publish=false
+          else
+            test "$GITHUB_REF_NAME" = main
+            tag="$(node -p "JSON.parse(require('fs').readFileSync('.github/release-request.json','utf8')).tag")"
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            DOWNMUSIC_RELEASE_TAG="$tag" node scripts/release.mjs tag
+            # This job's repository token can push an annotated tag. The same
+            # workflow builds it, so no additional tag-triggered run is needed.
+            git push origin "refs/tags/$tag"
+            publish=true
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  build:
+    runs-on: windows-latest
+    needs: prepare-release
+    env:
+      DOWNMUSIC_RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.prepare-release.outputs.tag }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -30,15 +75,19 @@ jobs:
         env:
           DOWNMUSIC_UPDATER_PUBLIC_KEY: ${{ vars.DOWNMUSIC_UPDATER_PUBLIC_KEY }}
       - name: Install Rust
-        run: rustup toolchain install stable --profile minimal
+        run: rustup toolchain install stable --profile minimal --component rustfmt
       - run: npm ci
+      - name: Check Rust formatting
+        run: cargo +stable fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - name: Run locked native Rust tests
+        run: cargo +stable test --manifest-path src-tauri/Cargo.toml --release --locked
       - name: Build portable executable
         run: npm run build:portable
       - name: Save portable executable
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path artifacts/release
-          Copy-Item src-tauri/target/release/downmusic.exe "artifacts/release/Downmusic_${env:GITHUB_REF_NAME}_x64_portable.exe"
+          Copy-Item src-tauri/target/release/downmusic.exe "artifacts/release/Downmusic_${env:DOWNMUSIC_RELEASE_TAG}_x64_portable.exe"
       - name: Build and sign NSIS installer
         shell: pwsh
         env:
@@ -59,6 +108,8 @@ jobs:
           Copy-Item -LiteralPath $installer, "${installer}.sig" -Destination artifacts/release
           node scripts/release.mjs manifest
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/release.mjs validate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
         with:
           name: windows-release
@@ -69,7 +120,10 @@ jobs:
 
   draft-release:
     runs-on: windows-latest
-    needs: build
+    needs: [prepare-release, build]
+    env:
+      DOWNMUSIC_RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+      PUBLISH_RELEASE: ${{ needs.prepare-release.outputs.publish }}
     permissions:
       contents: write
     steps:
@@ -84,7 +138,7 @@ jobs:
         run: |
           $files = @(Get-ChildItem artifacts/release -File | ForEach-Object FullName)
           if ($files.Count -ne 4) { throw 'Expected the portable EXE, signed installer, signature and manifest.' }
-          $tag = $env:GITHUB_REF_NAME
+          $tag = $env:DOWNMUSIC_RELEASE_TAG
           $repo = $env:GITHUB_REPOSITORY
           $notes = 'artifacts/release-notes.md'
           $isDraft = gh release view $tag --repo $repo --json isDraft --jq .isDraft 2>$null
@@ -97,3 +151,15 @@ jobs:
             gh release create $tag @files --repo $repo --verify-tag --draft --title "Downmusic $tag" --notes-file $notes
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:PUBLISH_RELEASE -ceq 'true') {
+            # Never publish an incomplete draft or alter an existing published release.
+            $release = gh release view $tag --repo $repo --json isDraft,assets,tagName | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or -not $release.isDraft -or $release.tagName -cne $tag) {
+              throw 'The verified release draft is missing.'
+            }
+            $remoteNames = @($release.assets | ForEach-Object name | Sort-Object)
+            $localNames = @($files | ForEach-Object { Split-Path -Leaf $_ } | Sort-Object)
+            if (Compare-Object $remoteNames $localNames) { throw 'Draft assets do not match the verified build.' }
+            gh release edit $tag --repo $repo --draft=false --latest
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
