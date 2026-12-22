@@ -199,6 +199,8 @@ async fn save(
         duration: row.duration,
         format: "MP3".into(),
         cover_warning: None,
+        reused: false,
+        library_relative: false,
     };
     let track = Track {
         id,
@@ -211,8 +213,14 @@ async fn save(
         ..Default::default()
     };
     if path.exists() {
-        saved.cover_warning = super::metadata::verify_file(&path, FileType::Mpeg, &track)?;
-        return Ok(saved);
+        return tauri::async_runtime::spawn_blocking(move || {
+            super::confirm_existing(&path, &track)?;
+            saved.reused = true;
+            saved.cover_warning = super::metadata::verify_file(&path, FileType::Mpeg, &track)?;
+            Ok(saved)
+        })
+        .await
+        .map_err(|e| e.to_string())?;
     }
     let response = http
         .get(url)

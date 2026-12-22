@@ -56,6 +56,7 @@ fn main() {
             library::spotidown::spotidown_search,
             library::spotidown::spotidown_group,
             library::download_batch,
+            library::find_existing_tracks,
             library::export_playlist,
             updates::update_channel_configured
         ])

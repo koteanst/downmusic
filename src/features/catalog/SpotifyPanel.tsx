@@ -3,7 +3,8 @@ import { SaveButton } from "../downloads/QuickDownloads";
 import { invoke } from "../diagnostics/commands";
 import { useState } from "react";
 import { ExportControls } from "../library/ExportControls";
-import { matchLocalTracks, timeLabel, type LibraryIndex, type TrackFields, type LocalTrack } from "../library/model";
+import { existingFiles } from "../downloads/existing";
+import { timeLabel, type LibraryIndex, type TrackFields, type LocalTrack } from "../library/model";
 
 type SpotifyTrack = TrackFields & { cover?: string };
 type SearchPage = { tracks: SpotifyTrack[]; nextOffset: number | null };
@@ -20,7 +21,8 @@ export function SpotifyPanel({ root, onDownload, queue }: { queue: QuickDownload
   const [rows, setRows] = useState<SpotifyTrack[]>([]);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
-  const [local, setLocal] = useState<(LocalTrack | null)[]>([]);
+  const [matchedRoot, setMatchedRoot] = useState("");
+  const [scan, setLocal] = useState<(LocalTrack | null)[]>([]);
 
   async function run(name: string, work: () => Promise<void>) {
     setBusy(name); setNotice("");
@@ -38,8 +40,14 @@ export function SpotifyPanel({ root, onDownload, queue }: { queue: QuickDownload
     });
   }
 
-  const matched = local.filter((row): row is LocalTrack => row !== null);
   const items = playlist?.tracks ?? rows;
+  const local = items.map((track, i): LocalTrack | null => {
+    const file = queue.find(track, root)?.file;
+    if (file) return { ...track, ...file, path: file.filename, folder: "" };
+    return matchedRoot === root ? scan[i] ?? null : null;
+  });
+  const hasMatches = local.some(Boolean) || (matchedRoot === root && scan.length > 0);
+  const matched = local.filter((row): row is LocalTrack => row !== null);
   return <section className="panel workspace-panel">
     <h2>Spotify</h2>
     <div className="control-row">
@@ -69,19 +77,24 @@ export function SpotifyPanel({ root, onDownload, queue }: { queue: QuickDownload
       {playlist.description && <small>{playlist.description}</small>}
       <p className="summary">{playlist.tracks.length} треков{playlist.skipped ? " · пропущено " + playlist.skipped : ""}</p>
       <button disabled={!root || !!busy || !playlist.tracks.length} onClick={() => void run("Сопоставление…", async () => {
-        const { tracks } = await invoke<LibraryIndex>("browse_library", { root });
-        setLocal(matchLocalTracks(playlist.tracks, tracks));
+        const files = await existingFiles(root, playlist.tracks);
+        // Keep analysis fields for text/CSV exports, but never let a loose metadata
+        // match substitute another file in an M3U.
+        const library = files.some(Boolean) ? await invoke<LibraryIndex>("browse_library", { root }) : null;
+        const paths = new Map(library?.tracks.map(t => [t.path, t]));
+        setMatchedRoot(root);
+        setLocal(files.map(f => f ? paths.get(f.filename) ?? null : null));
       })}>Найти файлы в библиотеке</button>
-      {local.length > 0 && <p className="summary">Однозначных совпадений {matched.length} из {local.length}</p>}
+      {hasMatches && <p className="summary">Однозначных совпадений {matched.length} из {local.length}</p>}
     </div>}
     {items.length > 0 && <div className="result-table spotify-results"><table>
-      <thead><tr><th>#</th><th>Трек</th><th>Время</th><th>{local.length ? "Файл" : "Источник"}</th></tr></thead>
+      <thead><tr><th>#</th><th>Трек</th><th>Время</th><th>{hasMatches ? "Файл" : "Источник"}</th></tr></thead>
       <tbody>{items.map((track, index) => <tr key={index}>
         <td>{index + 1}</td>
         <td><div className="track">{track.cover && <img src={track.cover} alt="" width="42" height="42" loading="lazy" />}
           <div><strong>{track.title}</strong><small>{[track.artist, track.album].filter(Boolean).join(" · ")}</small></div></div></td>
         <td>{timeLabel(track.duration)}</td><td>
-          {local.length ? <small title={local[index]?.path}>{local[index] ? "Найден" : "Не найден"}</small> : track.source &&
+          {hasMatches ? <small title={local[index]?.path}>{local[index] ? "Найден" : "Не найден"}</small> : track.source &&
             <button className="link-button" onClick={() => void invoke("open_music_link", { link: track.source }).catch((error) => setNotice(String(error)))}>Spotify ↗</button>}
           {track.source && <SaveButton queue={queue} track={track}/>}
         </td>

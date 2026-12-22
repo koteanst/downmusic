@@ -18,6 +18,7 @@ export async function testWorkspace(browser, url) {
     window.groups = [];
     window.__TAURI_INTERNALS__ = {
       invoke: async (cmd, args) => {
+        if (cmd === "find_existing_tracks") return args.tracks.map(() => null);
         if (cmd === "update_channel_configured") return true;
         if (cmd === "plugin:updater|check") return { version: "9.9.9", rid: 1 };
         if (cmd === "browse_library") return { tracks, skipped: 0 };

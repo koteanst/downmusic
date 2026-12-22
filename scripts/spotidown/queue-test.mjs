@@ -28,7 +28,9 @@ try {
 const api=window.__TAURI_INTERNALS__, original=api.invoke;
 window.batch=[];window.saved=[];window.limit=true;
 api.invoke=async function(c,args,...rest){
+ if(c==="find_existing_tracks")return args.tracks.map(t=>t.source===window.links[3]?{filename:"archive/existing.mp3",artist:"Fixture",title:"Existing",reused:true,format:"MP3",duration:20}:null);
  if(c==="spotidown_group"){
+  if(args.sources.includes(window.links[3]))throw Error("Existing media sent to downloader");
   batch.push(args.sources.length)
   await new Promise(resolve=>setTimeout(resolve,30))
   return args.sources.map((s,i)=> limit&&i===1?{Err:"[429] Test"}:{Ok:{filename:s,title:s,artist:"test",format:"MP3",duration:20}})
@@ -55,12 +57,13 @@ const t=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLT
   assert(await evaluate('document.body.innerText.includes("Готово 42 из 42")'));
   await click("Экспорт M3U8");
   await sleep(300);
-  assert(await evaluate("JSON.stringify(saved)===JSON.stringify(links)"));
+  assert(await evaluate("JSON.stringify(saved)===JSON.stringify(links.map((s,i)=>i===3?'archive/existing.mp3':s))"));
   console.log("42 rows, rate-limit pause, retry, duplicate and exported order passed");
   await evaluate("document.querySelector('.rail button').click()");
   await page.evaluate(() => {
     window.calls = [];
     window.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
+      if (cmd === "find_existing_tracks") return args.tracks.map(() => null);
       if (cmd === "plugin:dialog|open") return "second";
       if (cmd === "spotidown_search")
         return window.links
@@ -103,6 +106,44 @@ const t=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLT
     "6px",
   );
   console.log("Direct save, folder switch, rate-limit recovery and settings passed");
+  await page.evaluate(() => {
+    const song = (n) => ({
+      title: n ? "New" : "Old", artist: "Fixture", album: "Album", duration: 12,
+      source: "https://open.spotify.com/track/" + String(n + 50).padStart(22, "0"),
+    });
+    const tracks = [song(0), song(1), song(0)];
+    window.received = []; window.exported = [];
+    window.__TAURI_INTERNALS__.invoke = async (c, a) => {
+      if (c === "spotify_playlist") return { name:"Fixture", tracks, source:"playlist", skipped:0 };
+      if (c === "find_existing_tracks") return a.tracks.map(t => t.source === song(0).source ?
+        { ...song(0), format:"MP3", reused:true, filename:"archive/old.mp3" } : null);
+      if (c === "spotidown_group") {
+        window.received.push(...a.sources);
+        return a.sources.map(() => ({Ok:{ ...song(1), format:"MP3", filename:"new.mp3" }}));
+      }
+      if (c === "plugin:dialog|save") return "fixture.m3u8";
+      if (c === "export_tracks") window.exported = a.rows.map(r => r.path);
+      return null;
+    };
+  });
+  await page.click('.settings-tabs button[title="Аккаунт и плейлисты"]');
+  const spotifyId = await page.evaluateHandle(() =>
+    [...document.querySelectorAll("label")].find(el => el.offsetWidth && el.textContent.includes("Spotify Client ID")).querySelector("input"));
+  await spotifyId.asElement().type("fixture");
+  await click("Войти в Spotify");
+  await page.waitForFunction(() => [...document.querySelectorAll("button")].some(b=>b.offsetWidth && b.innerText==="Войти заново"));
+  await page.type('[aria-label="Ссылка на плейлист Spotify"]', "fixture");
+  await page.waitForFunction(() => [...document.querySelectorAll("button")].some(b=>b.offsetWidth && b.innerText==="Импортировать список" && !b.disabled));
+  await click("Импортировать список");
+  await page.waitForSelector(".playlist-heading .primary", {visible:true});
+  await click("Скачать доступные треки");
+  await page.waitForFunction(() => document.querySelectorAll(".spotify-results .save-track.saved").length === 3);
+  assert.deepEqual(await evaluate("received"), ["https://open.spotify.com/track/" + "51".padStart(22,"0")]);
+  await page.select('.playlist-heading ~ .export-options select', "m3u8");
+  await click("Сохранить 3 треков");
+  await page.waitForFunction(() => window.exported.length === 3);
+  assert.deepEqual(await evaluate("exported"), ["archive/old.mp3", "new.mp3", "archive/old.mp3"]);
+  console.log("Spotify playlist button: existing file skipped, missing file saved once, repeats exported in order");
   await testWorkspace(browser, server.resolvedUrls.local[0]);
 } finally {
   await browser.close();

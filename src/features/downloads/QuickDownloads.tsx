@@ -18,7 +18,7 @@ export function SaveButton({
     <button
       className={"save-track " + (state ?? "")}
       disabled={!track.source || queue.limited || (!!state && state !== "failed")}
-      title={job?.error || job?.file?.filename || job?.directory || "Скачать MP3"}
+      title={job?.error || job?.file?.coverWarning || job?.file?.filename || job?.directory || "Скачать MP3"}
       onClick={() => void queue.save([track], directory)}
     >
       {state === "running" ? (
@@ -36,13 +36,14 @@ export function SaveButton({
           }
         />
       )}
-      {state ? labels[state] : "Скачать"}
+      {job?.file?.reused ? "Уже скачано" : state ? labels[state] : "Скачать"}
     </button>
   );
 }
 export function QuickQueue({ queue }: { queue: QuickDownloads }) {
   const { list, active, limited } = queue;
   const failures = list.filter((j) => j.state === "failed").length;
+  const reused = list.filter(j => j.file?.reused).length;
   const finished = list.length - active;
   if (!list.length) return null;
   return (
@@ -50,7 +51,7 @@ export function QuickQueue({ queue }: { queue: QuickDownloads }) {
       <div className="control-row">
         <h2>Из поиска</h2>
         <span role="status">
-          Сохранено {finished - failures} из {list.length}
+          Скачано {finished - failures - reused} · Уже скачано {reused} из {list.length}
           {failures > 0 && " · Ошибок " + failures}
         </span>
         {limited || failures > 0 ? (

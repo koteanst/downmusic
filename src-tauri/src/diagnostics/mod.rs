@@ -24,6 +24,7 @@ pub enum Operation {
     SpotifyPlaylist,
     OpenMusicLink,
     BrowseLibrary,
+    FindExistingTracks,
     AnalyzeTrack,
     CollectionFolder,
     ExportTracks,
