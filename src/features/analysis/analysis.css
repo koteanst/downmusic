@@ -1,0 +1,108 @@
+.analysis-panel {
+  align-content: start;
+}
+.analysis-panel header p,
+.analysis-detail p {
+  color: var(--muted);
+}
+.analysis-count,
+.analysis-count > div,
+.analysis-actions,
+.analysis-bars,
+.analysis-facts,
+.energy-marks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.analysis-count {
+  justify-content: space-between;
+}
+.analysis-count button {
+  min-height: 30px;
+  padding: 2px 8px;
+}
+.analysis-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 6px;
+}
+.analysis-results button {
+  text-align: left;
+  overflow: hidden;
+}
+.analysis-results strong,
+.analysis-results small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.analysis-results button[aria-pressed="true"] small {
+  color: inherit;
+}
+.analysis-detail {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.analysis-detail audio {
+  width: 100%;
+  height: 40px;
+}
+.analysis-facts {
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-facts span {
+  color: var(--muted);
+}
+.analysis-wave svg {
+  display: block;
+  width: 100%;
+  height: clamp(100px, 17vh, 180px);
+  background: #101421;
+  border-radius: 6px;
+  cursor: crosshair;
+}
+.analysis-wave .wave-shape {
+  stroke: #85dace;
+  fill: none;
+}
+.analysis-wave .wave-axis {
+  stroke: #465363;
+}
+.analysis-wave .phrase-line {
+  stroke: #bba2ff;
+  stroke-dasharray: 3 2;
+}
+.analysis-wave .phrase-band {
+  fill: #27253d;
+}
+.analysis-wave .energy-up {
+  fill: #ffcf80;
+}
+.analysis-wave .energy-down {
+  fill: #9cb5ff;
+}
+.analysis-wave .play-cursor {
+  stroke: #fff;
+  stroke-width: 2;
+}
+.wave-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.analysis-energy {
+  display: grid;
+  gap: 5px;
+}
+.energy-marks button {
+  min-height: 28px;
+  padding: 3px 8px;
+}

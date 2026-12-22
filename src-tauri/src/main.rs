@@ -50,12 +50,15 @@ fn main() {
             library::artwork::track_artwork,
             library::index::browse_library,
             library::index::analyze_track,
+            library::waveform::waveform_analysis,
+            library::waveform::cancel_waveform,
             library::index::collection_folder,
             library::export::export_tracks,
             library::engines::download_with_engine,
             library::spotidown::spotidown_search,
             library::spotidown::spotidown_group,
             library::download_batch,
+            library::find_existing_tracks,
             library::export_playlist,
             updates::update_channel_configured
         ])

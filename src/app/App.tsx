@@ -1,3 +1,4 @@
+import { existingFiles } from "../features/downloads/existing";
 import { WindowControls } from "./WindowControls";
 import { Channel, invoke } from "../features/diagnostics/commands";
 import { Journal } from "../features/diagnostics/Journal";
@@ -11,6 +12,7 @@ import { UpdateNotice } from "../features/updates/UpdateNotice";
 import { EnginePanel, type DownloadRequest } from "../features/downloads/EnginePanel";
 import { MusicBrainzPanel } from "../features/catalog/MusicBrainzPanel";
 import { SpotifyPanel } from "../features/catalog/SpotifyPanel";
+import { AnalysisPanel } from "../features/analysis/AnalysisPanel";
 import { LibraryPanel } from "../features/library/LibraryPanel";
 
 import {Signal,Icon} from "./Signal";
@@ -19,7 +21,7 @@ import { SettingsNav, tabs, type SettingsTab } from "../features/settings/Settin
 import { useQuickDownloads } from "../features/downloads/useQuickDownloads";
 import { QuickQueue } from "../features/downloads/QuickDownloads";
 
-const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["settings", "Настройки"]] as const;
+const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["analysis", "Анализ"], ["settings", "Настройки"]] as const;
 
 function duration(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -36,6 +38,7 @@ export function App() {
   const [batch, setBatch] = useState<Track[]>([]);
   const [outcomes, setOutcomes] = useState<Record<string, DownloadUpdate["result"]>>({});
   const [folder, setFolder] = useState(localStorage.getItem("download-folder") ?? "");
+  const [batchRoot, setBatchRoot] = useState("");
   const [batchFolder, setBatchFolder] = useState("");
   const [pending, setPending] = useState("");
   const [view, setView] = useState<typeof views[number][0]>("musicbrainz");
@@ -141,10 +144,15 @@ export function App() {
     try {
       const directory = await invoke<string>("collection_folder", { root: folder, name: jamendoCollection });
       setBatchFolder(directory);
-      const results = await invoke<DownloadUpdate[]>("download_batch", {
-        clientId, ids: items.map((track) => track.id), directory, lossless, updates,
-      });
-      setOutcomes(Object.fromEntries(results.map(({ id, result }) => [id, result])));
+      setBatchRoot(folder);
+      const found = await existingFiles(folder, items.map(t => ({ ...t, cover: undefined, source: "https://www.jamendo.com/track/" + t.id })), lossless);
+      const reused = Object.fromEntries(items.flatMap((t, i) => found[i] ? [[t.id, { Ok: found[i] }]] : []));
+      setOutcomes(reused);
+      const missing = items.filter((_, i) => !found[i]);
+      const results = missing.length ? await invoke<DownloadUpdate[]>("download_batch", {
+        clientId, ids: missing.map((track) => track.id), directory, lossless, updates,
+      }) : [];
+      setOutcomes({ ...reused, ...Object.fromEntries(results.map(({ id, result }) => [id, result])) });
     } catch (reason) {
       setError(String(reason));
     } finally {
@@ -157,7 +165,7 @@ export function App() {
     setError("");
     setNotice("");
     try {
-      const path = await invoke<string>("export_playlist", { directory: batchFolder, tracks: saved });
+      const path = await invoke<string>("export_playlist", { directory: batchFolder, libraryRoot: batchRoot, tracks: saved });
       setNotice("Плейлист сохранён · " + path);
     } catch (reason) {
       setError(String(reason));
@@ -207,6 +215,7 @@ export function App() {
         <QuickQueue queue={queue}/>
         <EnginePanel key={request?.id ?? 0} root={folder} request={request} onBusy={setExternalBusy} />
       </div>
+      {view === "analysis" && !installingUpdate && <AnalysisPanel key={folder} root={folder}/>}
       <div className="library-view" hidden={view !== "library" || installingUpdate}>
         <LibraryPanel root={folder} active={view === "library" && !installingUpdate} />
       </div>
@@ -290,7 +299,7 @@ export function App() {
               onClick={download}>{pending === "download" ? "Скачивание…" : "Скачать выбранное"}</button>
             {batch.length > 0 && <div className="progress">
               <progress max={batch.length} value={done} aria-label="Завершено задач" />
-              <span>{saved.length} скачано · {done - saved.length} ошибок · {batch.length - done} в ожидании</span>
+              <span>{saved.filter(t => !t.reused).length} скачано · Уже скачано {saved.filter(t => t.reused).length} · {done - saved.length} ошибок · {batch.length - done} в ожидании</span>
             </div>}
             <button className="full" disabled={busy || !saved.length} onClick={exportPlaylist}>Экспорт M3U8</button>
             {saved.length > 0 && <small className="hint">Для Serato DJ добавьте скачанные файлы в crate через панель Files.</small>}
@@ -299,7 +308,7 @@ export function App() {
             {batch.map((track) => {
               const result = outcomes[track.id];
               const status = !result ? (pending === "download" ? "В очереди" : "Не скачан") :
-                "Err" in result ? result.Err : result.Ok.coverWarning ?? ("Готово · " + result.Ok.format);
+                "Err" in result ? result.Err : result.Ok.reused ? "Уже скачано · " + result.Ok.filename + (result.Ok.coverWarning ? " · " + result.Ok.coverWarning : "") : result.Ok.coverWarning ?? ("Готово · " + result.Ok.format);
               return <li key={track.id}>
                 <strong>{track.title}</strong>
                 <small className={result && "Err" in result ? "failure" : ""}>{status}</small>

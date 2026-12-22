@@ -1,10 +1,12 @@
 use crate::catalog::{network_error, Track};
 use lofty::{
     config::WriteOptions,
-    file::{FileType, TaggedFileExt},
+    file::{FileType, TaggedFile, TaggedFileExt},
+    id3::v2::Id3v2Tag,
+    ogg::tag::VorbisComments,
     picture::{Picture, PictureType},
     probe::Probe,
-    tag::{Accessor, ItemKey, Tag, TagExt},
+    tag::{Accessor, ItemKey, ItemValue, Tag, TagExt, TagItem, TagType},
 };
 use std::{io::Cursor, path::Path};
 
@@ -37,7 +39,7 @@ pub(super) async fn fetch_cover(
     Ok(picture)
 }
 
-fn audio(path: &Path, expected: FileType) -> Result<lofty::file::TaggedFile, String> {
+fn audio(path: &Path, expected: FileType) -> Result<TaggedFile, String> {
     let file = Probe::open(path)
         .and_then(|probe| Ok(probe.guess_file_type()?))
         .and_then(|probe| probe.read())
@@ -94,24 +96,144 @@ pub(super) fn tag_audio(
             tag.set_genre(info.tags.genres.join(" / "));
         }
     }
-    let mut source = track
+    let source = track
         .source_url
         .clone()
         .unwrap_or_else(|| format!("https://www.jamendo.com/track/{}", track.id));
-    if !track.license_ccurl.is_empty() {
-        source.push_str(" | ");
-        source.push_str(&track.license_ccurl);
-    }
-    if let Some(existing) = tag.comment().filter(|comment| !comment.trim().is_empty()) {
-        source = format!("{existing} | {source}");
-    }
-    tag.set_comment(source);
     if let Some(cover) = cover {
         tag.remove_picture_type(PictureType::CoverFront);
         tag.push_picture(cover);
     }
-    tag.save_to_path(path, WriteOptions::default().use_id3v23(true))
-        .map_err(|error| format!("Не удалось записать теги: {error}"))
+    clean_comments(&mut tag);
+    let options = WriteOptions::default().use_id3v23(true);
+    let result = match tag_type {
+        TagType::Id3v2 => {
+            let mut native = Id3v2Tag::from(tag);
+            add_id3_provenance(&mut native, "SOURCE", source);
+            add_id3_provenance(&mut native, "LICENSE", track.license_ccurl.clone());
+            native.save_to_path(path, options)
+        }
+        TagType::VorbisComments => {
+            let mut native = VorbisComments::from(tag);
+            for (key, value) in [("SOURCE", source), ("LICENSE", track.license_ccurl.clone())] {
+                if !value.is_empty()
+                    && !native
+                        .items()
+                        .any(|(k, v)| k.eq_ignore_ascii_case(key) && v == value)
+                {
+                    native.push(key.into(), value);
+                }
+            }
+            native.save_to_path(path, options)
+        }
+        // The app only adds catalog metadata to MP3 and FLAC.
+        _ => return Err("Не удалось сохранить атрибуцию загруженного файла.".into()),
+    };
+    result.map_err(tag_error)?;
+    clean_other_tags(path, &file, tag_type)
+}
+
+fn add_id3_provenance(tag: &mut Id3v2Tag, field: &str, value: String) {
+    if value.is_empty() {
+        return;
+    }
+    let value = match tag.get_user_text(field) {
+        Some(existing) if existing.lines().any(|line| line == value) => return,
+        Some(existing) if !existing.is_empty() => format!("{existing}\n{value}"),
+        _ => value,
+    };
+    tag.insert_user_text(field.into(), value);
+}
+
+fn tag_error(error: impl std::fmt::Display) -> String {
+    format!("Не удалось записать теги: {error}")
+}
+
+fn clean_comments(tag: &mut Tag) -> bool {
+    let can_move_rights = ItemKey::CopyrightMessage.map_key(tag.tag_type()).is_some();
+    let mut notices = Vec::new();
+    let mut changed = false;
+    tag.retain(|item| {
+        if item.key() != ItemKey::Comment {
+            return true;
+        }
+
+        let description = item.description().to_ascii_lowercase();
+        // These ID3 comments control playback rather than being user-facing notes.
+        if matches!(description.as_str(), "itunsmpb" | "itunnorm" | "itunpgap") {
+            return true;
+        }
+        let Some(text) = item.value().text().or_else(|| item.value().locator()) else {
+            return true;
+        };
+        if rights_notice(&description) || rights_notice(text) {
+            if !can_move_rights {
+                return true;
+            }
+            notices.push(text.to_owned());
+        }
+        changed = true;
+        false
+    });
+    for notice in notices {
+        if !tag
+            .get_strings(ItemKey::CopyrightMessage)
+            .any(|s| s == notice)
+        {
+            tag.push(TagItem::new(
+                ItemKey::CopyrightMessage,
+                ItemValue::Text(notice),
+            ));
+        }
+    }
+    changed
+}
+
+fn rights_notice(text: &str) -> bool {
+    let text = text.to_lowercase();
+    [
+        "copyright",
+        "©",
+        "℗",
+        "(c)",
+        "(p)",
+        "rights reserved",
+        "rights holder",
+        "creative commons",
+        "creativecommons.org",
+        "cc-by",
+        "cc by",
+        "cc0",
+        "public domain",
+        "licen",
+        "attribution",
+        "credited to",
+        "авторские права",
+        "лиценз",
+        "правообладател",
+    ]
+    .iter()
+    .any(|marker| text.contains(marker))
+}
+
+fn clean_other_tags(path: &Path, file: &TaggedFile, skip: TagType) -> Result<(), String> {
+    for original in file.tags() {
+        let kind = original.tag_type();
+        if kind == skip || !original.contains(ItemKey::Comment) {
+            continue;
+        }
+        let mut tag = original.clone();
+        if clean_comments(&mut tag) {
+            if !file.file_type().tag_support(kind).is_writable() {
+                return Err(
+                    "Этот дополнительный формат тегов не поддерживает правку комментариев.".into(),
+                );
+            }
+            tag.save_to_path(path, WriteOptions::default())
+                .map_err(tag_error)?;
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn verify_file(
@@ -143,4 +265,155 @@ pub(super) fn verify_file(
         .pictures()
         .is_empty()
         .then(|| "Готово без обложки".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use std::{fs, io::Write};
+    use tempfile::NamedTempFile;
+
+    const TONE_MP3: &str = include_str!("../../tests/fixtures/tone.mp3.b64");
+    const TONE_FLAC: &str = include_str!("../../tests/fixtures/tone.flac.b64");
+    const LICENSE: &str = "https://creativecommons.org/licenses/by/4.0/";
+    const SOURCE: &str = "https://www.jamendo.com/track/1";
+    const COPY_NOTICE: &str = "Copyright 2024 Test Artist";
+    const PROMO: &str = "Download more at example.test";
+
+    fn fixture(encoded: &str) -> (NamedTempFile, Vec<u8>) {
+        let compact: String = encoded.lines().collect();
+        let data = STANDARD.decode(compact).unwrap();
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all(&data).unwrap();
+        (file, data)
+    }
+
+    fn jamendo_track() -> Track {
+        Track {
+            id: "1".into(),
+            name: "Synthetic Tone".into(),
+            artist_name: "Test Artist".into(),
+            license_ccurl: LICENSE.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn new_mp3_removes_comments_from_primary_and_legacy_tags() {
+        let (file, original) = fixture(TONE_MP3);
+        let mut primary = Tag::new(TagType::Id3v2);
+        primary.set_comment(PROMO.into());
+        primary.insert_text(ItemKey::CopyrightMessage, COPY_NOTICE.into());
+        primary
+            .save_to_path(file.path(), WriteOptions::default())
+            .unwrap();
+        let mut legacy = Tag::new(TagType::Id3v1);
+        legacy.set_comment("Another comment".into());
+        legacy.set_album("Legacy album".into());
+        legacy
+            .save_to_path(file.path(), WriteOptions::default())
+            .unwrap();
+
+        tag_audio(file.path(), FileType::Mpeg, &jamendo_track(), None).unwrap();
+
+        let tagged = audio(file.path(), FileType::Mpeg).unwrap();
+        assert!(tagged
+            .tags()
+            .iter()
+            .all(|tag| !tag.contains(ItemKey::Comment)));
+        let primary = tagged.primary_tag().unwrap();
+        assert_eq!(
+            primary.get_string(ItemKey::CopyrightMessage),
+            Some(COPY_NOTICE)
+        );
+        assert_eq!(
+            tagged.tag(TagType::Id3v1).unwrap().album().as_deref(),
+            Some("Legacy album")
+        );
+        let native = Id3v2Tag::from(primary.clone());
+        assert_eq!(native.get_user_text("SOURCE"), Some(SOURCE));
+        assert_eq!(native.get_user_text("LICENSE"), Some(LICENSE));
+        let result = fs::read(file.path()).unwrap();
+        assert!(result.windows(original.len()).any(|part| part == original));
+    }
+
+    #[test]
+    fn keeps_spotidown_source_for_catalog_identification() {
+        let (file, _) = fixture(TONE_MP3);
+        let source = "https://open.spotify.com/track/0123456789012345678901";
+        let track = Track {
+            source_url: Some(source.into()),
+            license_ccurl: String::new(),
+            ..jamendo_track()
+        };
+        tag_audio(file.path(), FileType::Mpeg, &track, None).unwrap();
+
+        let tagged = audio(file.path(), FileType::Mpeg).unwrap();
+        let tag = tagged.primary_tag().unwrap();
+        let native = Id3v2Tag::from(tag.clone());
+        assert_eq!(native.get_user_text("SOURCE"), Some(source));
+        assert_eq!(native.get_user_text("LICENSE"), None);
+        assert!(!tag.contains(ItemKey::Comment));
+    }
+
+    #[test]
+    fn preserves_rights_notices_and_machine_playback_metadata() {
+        let (file, _) = fixture(TONE_MP3);
+        let mut original = Tag::new(TagType::Id3v2);
+        let notice = format!("{SOURCE} | {LICENSE}");
+        original.set_comment(notice.clone());
+        let mut technical = TagItem::new(ItemKey::Comment, ItemValue::Text("sample delay".into()));
+        technical.set_description("iTunSMPB".into());
+        original.push(technical);
+        original
+            .save_to_path(file.path(), WriteOptions::default())
+            .unwrap();
+
+        tag_audio(file.path(), FileType::Mpeg, &jamendo_track(), None).unwrap();
+
+        let tagged = audio(file.path(), FileType::Mpeg).unwrap();
+        let tag = tagged.primary_tag().unwrap();
+        assert_eq!(
+            tag.get_string(ItemKey::CopyrightMessage),
+            Some(notice.as_str())
+        );
+        let remaining: Vec<_> = tag
+            .items()
+            .filter(|item| item.key() == ItemKey::Comment)
+            .collect();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].description(), "iTunSMPB");
+        assert_eq!(remaining[0].value().text(), Some("sample delay"));
+    }
+
+    #[test]
+    fn new_flac_uses_non_comment_fields_for_source_and_license() {
+        let (file, _) = fixture(TONE_FLAC);
+        let mut primary = VorbisComments::new();
+        primary.set_comment(PROMO.into());
+        primary.push("ISRC".into(), "USABC1234567".into());
+        primary.push("LICENSE".into(), "Existing license notice".into());
+        primary
+            .save_to_path(file.path(), WriteOptions::default())
+            .unwrap();
+
+        tag_audio(file.path(), FileType::Flac, &jamendo_track(), None).unwrap();
+
+        let tagged = audio(file.path(), FileType::Flac).unwrap();
+        let native = VorbisComments::from(tagged.primary_tag().unwrap().clone());
+        assert_eq!(native.comment(), None);
+        assert!(native
+            .items()
+            .any(|(key, value)| key == "SOURCE" && value == SOURCE));
+        assert!(native
+            .items()
+            .any(|(key, value)| key == "LICENSE" && value == LICENSE));
+        assert!(native
+            .items()
+            .any(|(key, value)| key == "LICENSE" && value == "Existing license notice"));
+        assert!(native
+            .items()
+            .any(|(key, value)| key == "ISRC" && value == "USABC1234567"));
+    }
 }

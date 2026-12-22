@@ -4,6 +4,8 @@ export type SavedTrack = {
   artist: string;
   duration: number;
   format: string;
+  reused?: boolean;
+  libraryRelative?: boolean;
   coverWarning: string | null;
 };
 

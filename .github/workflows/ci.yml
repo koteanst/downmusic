@@ -35,6 +35,8 @@ jobs:
       - run: npm ci
       - name: Check Rust formatting
         run: cargo +stable fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - name: Run local Rust fixture tests
+        run: cargo +stable test --manifest-path src-tauri/Cargo.toml --release --locked
       - name: Build Windows x64 executable
         run: npm run build:portable
       - uses: actions/upload-artifact@v7

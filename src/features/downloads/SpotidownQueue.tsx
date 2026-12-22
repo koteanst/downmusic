@@ -1,3 +1,4 @@
+import { existingFiles } from "./existing";
 import { streams } from "./BatchDialog";
 import { invoke } from "../diagnostics/commands";
 import { useEffect, useRef, useState } from "react";
@@ -5,7 +6,7 @@ import type { DownloadUpdate, SavedTrack } from "./model";
 import type { TrackFields } from "../library/model";
 
 export type PickList = { tracks: TrackFields[]; name?: string };
-type Entry = { source: string; label: string; file?: SavedTrack; error?: string };
+type Entry = { track?: TrackFields; source: string; label: string; file?: SavedTrack; error?: string };
 
 export function SpotidownQueue({
   root,
@@ -43,8 +44,8 @@ export function SpotidownQueue({
       const list: Entry[] = resume ? [...jobs] : [];
       if (!resume) {
         setJobs([]);
-        const names = new Map(
-          selection?.tracks.filter((t) => t.title).map((t) => [t.source, t.artist + " — " + t.title]),
+        const metadata = new Map(
+          selection?.tracks.filter((t) => t.title).map((t) => [t.source, t]),
         );
         for (const raw of lines
           .split(/\r?\n/)
@@ -56,16 +57,24 @@ export function SpotidownQueue({
             .replace(/\/intl-[a-z]{2}\//, "/")
             .split(/[?#]/)[0];
           if (/^https:\/\/open\.spotify\.com\/track\/[a-zA-Z0-9]{22}$/.test(link)) {
-            list.push({ source: link, label: names.get(link) ?? link.slice(-22) });
+            const track = metadata.get(link);
+            list.push({ source: link, track, label: track ? track.artist + " — " + track.title : link.slice(-22) });
           } else if (/^https:\/\/open\.spotify\.com\/(playlist|album)\/[a-zA-Z0-9]{22}$/.test(link)) {
             setMessage("Читаем список треков…");
             const rows = await invoke<TrackFields[]>("spotidown_search", { query: link });
             if (!rows.length) throw Error("Нет доступных треков. Попробуйте импорт через Spotify.");
             for (const t of rows)
-              if (t.source) list.push({ source: t.source, label: t.artist + " — " + t.title });
+              if (t.source) list.push({ source: t.source, track: t, label: t.artist + " — " + t.title });
           } else throw Error("Нужна ссылка Spotify на трек, альбом или плейлист.");
         }
       }
+      setMessage("Проверяем файлы в библиотеке…");
+      const unresolved = list.filter(job => !job.file);
+      const found = await existingFiles(root, unresolved.map(job => job.track ?? { source: job.source }));
+      unresolved.forEach((job, index) => {
+        const file = found[index];
+        if (file) Object.assign(job, { file, label: file.artist + " — " + file.title, error: undefined });
+      });
       setMessage("");
       setJobs([...list]);
       const pending = [...new Set(list.filter((job) => !job.file).map((job) => job.source))];
@@ -86,7 +95,7 @@ export function SpotidownQueue({
           const result = results[slot];
           if ("Ok" in result) {
             const file = result.Ok;
-            list[index] = { source: job.source, label: file.artist + " — " + file.title, file };
+            list[index] = { ...job, error: undefined, label: file.artist + " — " + file.title, file };
           } else {
             list[index] = { ...job, error: result.Err };
             if (/^(?:\[429\]|Spotidown вернул HTTP 429)/.test(result.Err)) limited = true;
@@ -172,7 +181,7 @@ export function SpotidownQueue({
           <button
             disabled={running}
             onClick={() =>
-              void invoke<string>("export_playlist", { directory, tracks: saved })
+              void invoke<string>("export_playlist", { directory, libraryRoot: root, tracks: saved })
                 .then(setMessage)
                 .catch((e) => setMessage(String(e)))
             }
@@ -191,7 +200,7 @@ export function SpotidownQueue({
         <>
           <progress value={saved.length + failed} max={jobs.length} />
           <small>
-            Готово {saved.length} из {jobs.length} · Ошибок {failed} · {directory}
+            Готово {saved.length} из {jobs.length} · Уже скачано {saved.filter(f => f.reused).length} · Ошибок {failed} · {directory}
           </small>
           <ol className="queue">
             {jobs.map((j, i) => (
@@ -202,7 +211,7 @@ export function SpotidownQueue({
                 <small className={j.error ? "failure" : ""}>
                   {active.includes(j.source) && !j.file
                     ? "Загрузка…"
-                    : (j.file?.coverWarning ?? j.file?.filename ?? j.error ?? "Ожидание")}
+                    : j.file?.reused ? "Уже скачано · " + j.file.filename + (j.file.coverWarning ? " · " + j.file.coverWarning : "") : (j.file?.coverWarning ?? j.file?.filename ?? j.error ?? "Ожидание")}
                 </small>
               </li>
             ))}
