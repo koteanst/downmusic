@@ -18,6 +18,7 @@ futures-util = "0.3"
 lofty = "0.26"
 tempfile = "3"
 bpm-key = "0.1"
+symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "pcm", "wav", "aiff", "flac", "isomp4", "aac", "ogg", "vorbis"] }
 base64 = "0.22"
 sha2 = "0.10"
 getrandom = "0.3"

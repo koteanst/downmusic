@@ -6,6 +6,7 @@ mod metadata;
 pub mod playback;
 mod playlist;
 pub mod spotidown;
+pub mod waveform;
 
 use crate::catalog::{network_error, Catalog, Track};
 use futures_util::{stream, StreamExt};

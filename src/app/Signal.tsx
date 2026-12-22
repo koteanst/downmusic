@@ -34,6 +34,7 @@ const icons = {
   retry: "M4 4v6h6M4 10a8 8 0 1 1 1 7",
   musicbrainz: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
   downloads: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+  analysis: "M3 11v2m3-6v10m3-14v18m3-14v10m3-12v14m3-9v4m3-6v8",
   library: "M4 4v16M9 4v16M14 5l5 14",
   spotify: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 9q6-2 12 1M7 12q5-1.6 10 .8M8 15q4-1 8 .5",
   jamendo: "M9 17V6l11-2v11M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
