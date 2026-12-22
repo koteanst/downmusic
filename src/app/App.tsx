@@ -11,6 +11,7 @@ import { UpdateNotice } from "../features/updates/UpdateNotice";
 import { EnginePanel, type DownloadRequest } from "../features/downloads/EnginePanel";
 import { MusicBrainzPanel } from "../features/catalog/MusicBrainzPanel";
 import { SpotifyPanel } from "../features/catalog/SpotifyPanel";
+import { AnalysisPanel } from "../features/analysis/AnalysisPanel";
 import { LibraryPanel } from "../features/library/LibraryPanel";
 
 import {Signal,Icon} from "./Signal";
@@ -19,7 +20,7 @@ import { SettingsNav, tabs, type SettingsTab } from "../features/settings/Settin
 import { useQuickDownloads } from "../features/downloads/useQuickDownloads";
 import { QuickQueue } from "../features/downloads/QuickDownloads";
 
-const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["settings", "Настройки"]] as const;
+const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["analysis", "Анализ"], ["settings", "Настройки"]] as const;
 
 function duration(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -207,6 +208,7 @@ export function App() {
         <QuickQueue queue={queue}/>
         <EnginePanel key={request?.id ?? 0} root={folder} request={request} onBusy={setExternalBusy} />
       </div>
+      {view === "analysis" && !installingUpdate && <AnalysisPanel key={folder} root={folder}/>}
       <div className="library-view" hidden={view !== "library" || installingUpdate}>
         <LibraryPanel root={folder} active={view === "library" && !installingUpdate} />
       </div>
