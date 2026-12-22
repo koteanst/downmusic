@@ -1,5 +1,3 @@
-mod output;
-
 use reqwest::Url;
 use serde::Deserialize;
 use std::{
@@ -106,39 +104,31 @@ pub async fn download_with_engine(
     }
 
     tauri::async_runtime::spawn_blocking(move || {
-        // Engine output belongs to this job only; never rescan or tag the music library in place.
-        let staging = tempfile::Builder::new()
-            .prefix("downmusic-engine-")
-            .tempdir()
-            .map_err(|error| format!("Не удалось создать временную папку загрузки: {error}"))?;
         let mut command = Command::new(executable);
-        command.current_dir(staging.path()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        command.current_dir(&directory).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x0800_0000);
         }
-        let playlist = match engine {
+        match engine {
             Engine::Spotdl => {
                 let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
-                let playlist = PathBuf::from(format!("Spotify-{stamp}.m3u8"));
                 command.arg("download").args(&links)
                     .args(["--headless", "--format", "m4a", "--bitrate", "disable", "--overwrite", "skip",
                         "--output", "{artists} - {title} [{track-id}].{output-ext}"])
-                    .arg("--m3u").arg(&playlist);
-                Some(playlist)
+                    .arg("--m3u").arg(format!("Spotify-{stamp}.m3u8"));
             }
             Engine::Streamrip => {
-                command.arg("--folder").arg(staging.path()).args(["--quality", "4", "--no-progress", "url"]).args(&links);
-                None
+                command.arg("--folder").arg(&directory).args(["--quality", "4", "--no-progress", "url"]).args(&links);
             }
-        };
+        }
         let mut child = command.spawn().map_err(|error| format!("Не удалось запустить {}: {error}", engine.executable()))?;
         let deadline = Instant::now() + Duration::from_secs(60 * 60);
         loop {
             if let Some(status) = child.try_wait().map_err(|error| error.to_string())? {
                 return if status.success() {
-                    output::publish(staging.path(), &directory, playlist.as_deref())
+                    Ok(())
                 } else {
                     Err(format!("{} завершился с кодом {}. Проверьте конфигурацию инструмента и доступность источника.", engine.executable(), status.code().unwrap_or(-1)))
                 };
@@ -146,7 +136,7 @@ pub async fn download_with_engine(
             if Instant::now() >= deadline {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("Истекло время выполнения. Результаты этой загрузки не перенесены в медиатеку.".into());
+                return Err("Истекло время выполнения. Уже загруженные файлы оставлены в папке.".into());
             }
             std::thread::sleep(Duration::from_millis(250));
         }

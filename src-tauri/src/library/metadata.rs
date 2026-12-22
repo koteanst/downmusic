@@ -2,7 +2,7 @@ use crate::catalog::{network_error, Track};
 use lofty::{
     config::WriteOptions,
     file::{FileType, TaggedFile, TaggedFileExt},
-    id3::v2::{Id3v2Tag, Id3v2Version},
+    id3::v2::Id3v2Tag,
     ogg::tag::VorbisComments,
     picture::{Picture, PictureType},
     probe::Probe,
@@ -39,15 +39,11 @@ pub(super) async fn fetch_cover(
     Ok(picture)
 }
 
-fn read_audio(path: &Path) -> Result<TaggedFile, String> {
-    Probe::open(path)
+fn audio(path: &Path, expected: FileType) -> Result<TaggedFile, String> {
+    let file = Probe::open(path)
         .and_then(|probe| Ok(probe.guess_file_type()?))
         .and_then(|probe| probe.read())
-        .map_err(|error| format!("Не удалось прочитать аудиофайл: {error}"))
-}
-
-fn audio(path: &Path, expected: FileType) -> Result<TaggedFile, String> {
-    let file = read_audio(path)?;
+        .map_err(|error| format!("Не удалось прочитать аудиофайл: {error}"))?;
     if file.file_type() != expected {
         return Err("Формат файла от сервиса отличается от запрошенного.".into());
     }
@@ -109,7 +105,7 @@ pub(super) fn tag_audio(
         tag.push_picture(cover);
     }
     clean_comments(&mut tag);
-    let options = write_options(&tag, file.primary_tag().is_none());
+    let options = WriteOptions::default().use_id3v23(true);
     let result = match tag_type {
         TagType::Id3v2 => {
             let mut native = Id3v2Tag::from(tag);
@@ -134,7 +130,7 @@ pub(super) fn tag_audio(
         _ => return Err("Не удалось сохранить атрибуцию загруженного файла.".into()),
     };
     result.map_err(tag_error)?;
-    clean_other_tags(path, &file, Some(tag_type))
+    clean_other_tags(path, &file, tag_type)
 }
 
 fn add_id3_provenance(tag: &mut Id3v2Tag, field: &str, value: String) {
@@ -147,12 +143,6 @@ fn add_id3_provenance(tag: &mut Id3v2Tag, field: &str, value: String) {
         _ => value,
     };
     tag.insert_user_text(field.into(), value);
-}
-
-fn write_options(tag: &Tag, newly_created: bool) -> WriteOptions {
-    let v23 = tag.tag_type() == TagType::Id3v2
-        && (newly_created || Id3v2Tag::from(tag.clone()).original_version() == Id3v2Version::V3);
-    WriteOptions::default().use_id3v23(v23)
 }
 
 fn tag_error(error: impl std::fmt::Display) -> String {
@@ -226,10 +216,10 @@ fn rights_notice(text: &str) -> bool {
     .any(|marker| text.contains(marker))
 }
 
-fn clean_other_tags(path: &Path, file: &TaggedFile, skip: Option<TagType>) -> Result<(), String> {
+fn clean_other_tags(path: &Path, file: &TaggedFile, skip: TagType) -> Result<(), String> {
     for original in file.tags() {
         let kind = original.tag_type();
-        if Some(kind) == skip || !original.contains(ItemKey::Comment) {
+        if kind == skip || !original.contains(ItemKey::Comment) {
             continue;
         }
         let mut tag = original.clone();
@@ -239,26 +229,11 @@ fn clean_other_tags(path: &Path, file: &TaggedFile, skip: Option<TagType>) -> Re
                     "Этот дополнительный формат тегов не поддерживает правку комментариев.".into(),
                 );
             }
-            tag.save_to_path(path, write_options(&tag, false))
+            tag.save_to_path(path, WriteOptions::default())
                 .map_err(tag_error)?;
         }
     }
     Ok(())
-}
-
-pub(super) fn clean_engine_audio(path: &Path, output: &Path) -> Result<(), String> {
-    let Some(expected) = output.extension().and_then(FileType::from_ext) else {
-        // Ancillary images, lyrics and other unknown formats stay byte-for-byte unchanged.
-        return Ok(());
-    };
-    let file = read_audio(path)?;
-    if file.file_type() != expected
-        && !(expected == FileType::Vorbis
-            && matches!(file.file_type(), FileType::Opus | FileType::Speex))
-    {
-        return Err("Формат файла от инструмента не соответствует расширению.".into());
-    }
-    clean_other_tags(path, &file, None)
 }
 
 pub(super) fn verify_file(
@@ -364,10 +339,30 @@ mod tests {
     }
 
     #[test]
+    fn keeps_spotidown_source_for_catalog_identification() {
+        let (file, _) = fixture(TONE_MP3);
+        let source = "https://open.spotify.com/track/0123456789012345678901";
+        let track = Track {
+            source_url: Some(source.into()),
+            license_ccurl: String::new(),
+            ..jamendo_track()
+        };
+        tag_audio(file.path(), FileType::Mpeg, &track, None).unwrap();
+
+        let tagged = audio(file.path(), FileType::Mpeg).unwrap();
+        let tag = tagged.primary_tag().unwrap();
+        let native = Id3v2Tag::from(tag.clone());
+        assert_eq!(native.get_user_text("SOURCE"), Some(source));
+        assert_eq!(native.get_user_text("LICENSE"), None);
+        assert!(!tag.contains(ItemKey::Comment));
+    }
+
+    #[test]
     fn preserves_rights_notices_and_machine_playback_metadata() {
         let (file, _) = fixture(TONE_MP3);
         let mut original = Tag::new(TagType::Id3v2);
-        original.set_comment("Creative Commons attribution: Test Artist".into());
+        let notice = format!("{SOURCE} | {LICENSE}");
+        original.set_comment(notice.clone());
         let mut technical = TagItem::new(ItemKey::Comment, ItemValue::Text("sample delay".into()));
         technical.set_description("iTunSMPB".into());
         original.push(technical);
@@ -381,7 +376,7 @@ mod tests {
         let tag = tagged.primary_tag().unwrap();
         assert_eq!(
             tag.get_string(ItemKey::CopyrightMessage),
-            Some("Creative Commons attribution: Test Artist")
+            Some(notice.as_str())
         );
         let remaining: Vec<_> = tag
             .items()
