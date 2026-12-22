@@ -9,6 +9,7 @@ export const names = {
   spotify_search: "Поиск Spotify",
   spotify_playlist: "Импорт Spotify",
   open_music_link: "Открытие ссылки",
+  find_existing_tracks: "Проверка имеющихся треков",
   browse_library: "Сканирование библиотеки",
   analyze_track: "Анализ аудио",
   collection_folder: "Папка подборки",

@@ -5,6 +5,7 @@ pub mod index;
 mod metadata;
 pub mod playback;
 mod playlist;
+mod reuse;
 pub mod spotidown;
 pub mod waveform;
 
@@ -29,6 +30,10 @@ pub struct SavedTrack {
     duration: u32,
     format: String,
     cover_warning: Option<String>,
+    #[serde(default)]
+    reused: bool,
+    #[serde(default)]
+    library_relative: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -46,6 +51,24 @@ pub async fn download(
 ) -> Result<SavedTrack, String> {
     if !track.audiodownload_allowed {
         return Err("Автор отключил скачивание этого трека.".into());
+    }
+    // Also cover direct command calls and another queue finishing after the UI scan.
+    for (format, expected) in [("flac", FileType::Flac), ("mp3", FileType::Mpeg)] {
+        if lossless && format == "mp3" {
+            continue;
+        }
+        let mut saved = saved_descriptor(&track, format);
+        let path = directory.join(&saved.filename);
+        if path.exists() {
+            return tauri::async_runtime::spawn_blocking(move || {
+                confirm_existing(&path, &track)?;
+                saved.reused = true;
+                saved.cover_warning = verify_file(&path, expected, &track)?;
+                Ok(saved)
+            })
+            .await
+            .map_err(|error| error.to_string())?;
+        }
     }
     let mut format = "flac";
     let mut response = None;
@@ -72,44 +95,13 @@ pub async fn download(
         }
     };
 
-    let filename = format!(
-        "{} - {} [{}].{}",
-        filename_part(&track.artist_name),
-        filename_part(&track.name),
-        track.id,
-        format
-    );
-    let output_path = directory.join(&filename);
-    let mut saved = SavedTrack {
-        filename,
-        title: track.name.clone(),
-        artist: track.artist_name.clone(),
-        duration: track.duration,
-        format: format.to_uppercase(),
-        cover_warning: None,
-    };
+    let saved = saved_descriptor(&track, format);
+    let output_path = directory.join(&saved.filename);
     let expected = if format == "flac" {
         FileType::Flac
     } else {
         FileType::Mpeg
     };
-    if output_path.exists() {
-        let mut existing = tokio::fs::File::open(&output_path)
-            .await
-            .map_err(io_error)?;
-        use tokio::io::AsyncReadExt;
-        let mut head = [0; 4];
-        existing.read_exact(&mut head).await.map_err(io_error)?;
-        if format == "flac" && &head != b"fLaC" {
-            return Err("Существующий файл не прошёл проверку FLAC.".into());
-        }
-        return tauri::async_runtime::spawn_blocking(move || {
-            saved.cover_warning = verify_file(&output_path, expected, &track)?;
-            Ok(saved)
-        })
-        .await
-        .map_err(|error| error.to_string())?;
-    }
 
     let partial = NamedTempFile::new_in(directory).map_err(io_error)?;
     write_audio(response, &partial).await?;
@@ -119,6 +111,24 @@ pub async fn download(
         None => None,
     };
     finish_file(partial, output_path, expected, track, cover, saved).await
+}
+fn saved_descriptor(track: &Track, format: &str) -> SavedTrack {
+    SavedTrack {
+        filename: format!(
+            "{} - {} [{}].{}",
+            filename_part(&track.artist_name),
+            filename_part(&track.name),
+            track.id,
+            format
+        ),
+        title: track.name.clone(),
+        artist: track.artist_name.clone(),
+        duration: track.duration,
+        format: format.to_uppercase(),
+        cover_warning: None,
+        reused: false,
+        library_relative: false,
+    }
 }
 async fn write_audio(
     mut response: reqwest::Response,
@@ -223,12 +233,46 @@ pub async fn download_batch(
     Ok(results)
 }
 
+fn confirm_existing(path: &Path, track: &Track) -> Result<(), String> {
+    let identity = reuse::Request {
+        source: track
+            .source_url
+            .clone()
+            .unwrap_or_else(|| format!("https://www.jamendo.com/track/{}", track.id)),
+        title: track.name.clone(),
+        artist: track.artist_name.clone(),
+        album: track.album_name.clone(),
+        duration: track.duration,
+    };
+    if reuse::verify_existing(path, &identity) {
+        Ok(())
+    } else {
+        Err("Файл с таким именем уже есть, но его версию или целостность подтвердить не удалось. Файл не изменён.".into())
+    }
+}
+#[tauri::command]
+pub async fn find_existing_tracks(
+    root: PathBuf,
+    tracks: Vec<reuse::Request>,
+    flac_only: bool,
+) -> Result<Vec<Option<reuse::Existing>>, String> {
+    tauri::async_runtime::spawn_blocking(move || reuse::find(&root, &tracks, flac_only))
+        .await
+        .map_err(|e| e.to_string())?
+}
 #[tauri::command]
 pub async fn export_playlist(
     directory: PathBuf,
     tracks: Vec<SavedTrack>,
+    library_root: Option<PathBuf>,
 ) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || playlist::export(&directory, &tracks))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        playlist::export(
+            &directory,
+            library_root.as_deref().unwrap_or(&directory),
+            &tracks,
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }

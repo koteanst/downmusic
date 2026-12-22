@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { invoke } from "../diagnostics/commands";
 import type { TrackFields } from "../library/model";
+import { existingFiles } from "./existing";
 import type { DownloadUpdate, SavedTrack } from "./model";
 
 type Job = {
@@ -8,6 +9,7 @@ type Job = {
   directory: string;
   parallel: number;
   source: string;
+  checked?: boolean;
   state: "waiting" | "running" | "saved" | "failed";
   file?: SavedTrack;
   error?: string;
@@ -31,6 +33,23 @@ export function useQuickDownloads(folder: string, chooseFolder: () => Promise<st
         const pending = [...queue.current.values()].filter((job) => job.state === "waiting");
         if (!pending.length) break;
         const { directory, parallel } = pending[0];
+        const unchecked = pending.filter(job => job.directory === directory && !job.checked);
+        if (unchecked.length) {
+          try {
+            const found = await existingFiles(directory, unchecked.map(job => job.track));
+            unchecked.forEach((job, i) => {
+              const file = found[i];
+              queue.current.set(key(directory, job.source), file
+                ? { ...job, state: "saved", file }
+                : { ...job, checked: true });
+            });
+          } catch (reason) {
+            for (const job of unchecked)
+              queue.current.set(key(directory, job.source), { ...job, state: "failed", error: String(reason) });
+          }
+          publish();
+          continue;
+        }
         const group = pending
           .filter((job) => job.directory === directory && job.parallel === parallel)
           .slice(0, throttled.current ? 1 : parallel);
@@ -73,7 +92,7 @@ export function useQuickDownloads(folder: string, chooseFolder: () => Promise<st
       if (!source) continue;
       const id = key(target, source);
       const old = queue.current.get(id);
-      if (!old || old.state === "failed")
+      if (!old || old.state === "failed" || old.state === "saved")
         queue.current.set(id, { track, source, parallel, directory: target, state: "waiting" });
     }
     publish();
@@ -83,7 +102,7 @@ export function useQuickDownloads(folder: string, chooseFolder: () => Promise<st
     paused.current = false;
     setLimited(false);
     for (const [id, job] of queue.current)
-      if (job.state === "failed") queue.current.set(id, { ...job, state: "waiting", error: undefined });
+      if (job.state === "failed") queue.current.set(id, { ...job, state: "waiting", checked: false, error: undefined });
     publish();
     void drain();
   }
