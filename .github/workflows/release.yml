@@ -77,6 +77,8 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal --component rustfmt
       - run: npm ci
+      - name: Test source matching
+        run: node --test scripts/sources/match-test.mjs
       - name: Test browser startup and Windows fallback
         run: |
           node --test scripts/spotidown/browser-test.mjs
