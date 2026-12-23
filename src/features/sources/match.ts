@@ -19,3 +19,17 @@ export function parseRequests(text: string): TrackRequest[] {
 export function availableModes(count: number) {
   return [1, 4, 8].filter((mode) => mode <= count && count <= 8);
 }
+
+export function uniqueSelection<T extends { id: string }>(existing: T[], candidates: T[], limit = 100): T[] {
+  if (limit <= 0) return [];
+  const unique = new Map<string,T>();
+  for (const row of [...existing, ...candidates]) {
+    if (!unique.has(row.id)) unique.set(row.id, row);
+    if (unique.size >= limit) break;
+  }
+  return [...unique.values()];
+}
+
+export function unambiguousMatches<T extends { id: string }>(matches: { exact: T[] }[]) {
+  return uniqueSelection([], matches.flatMap(row => row.exact.length === 1 ? row.exact : []));
+}

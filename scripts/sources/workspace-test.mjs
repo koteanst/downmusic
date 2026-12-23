@@ -21,7 +21,7 @@ try {
     localStorage.setItem("download-folder","C:\\Music");
     localStorage.setItem("spotify-client-id","fixture");
     const artist="Test Artist";
-    const catalog=Array.from({length:8},(_,i)=>({id:"id"+i,title:"Track "+i,artist,duration:120,format:"WAV",source:"https://audius.co/test/"+i,license:"CC BY"}));
+    const catalog=Array.from({length:8},(_,i)=>({id:"id"+i,title:i===7?"Track 7 - Extremely long original title (TECHNO / HARDGROOVE) FREE!":"Track "+i,artist,duration:120,format:"WAV",source:"https://audius.co/test/"+i,license:"CC BY"}));
     window.tests=[];
     let callback=0;
     window.__TAURI_INTERNALS__={
@@ -39,7 +39,7 @@ try {
           return {concurrency:args.concurrency,elapsedMs:1000,bytes:1024*1024*args.tracks.length,successes:args.tracks.length,rows:args.tracks.map(t=>({id:t.id,title:t.title,bytes:1024*1024,elapsedMs:100,error:null,filename:null}))};
         }
         if(name==="spotify_login") return null;
-        if(name==="spotify_playlist") return {name:"fixture",source:"https://open.spotify.com/playlist/fixture",tracks:[catalog[0],{title:"Missing Song",artist:"Missing Artist",duration:20}],skipped:0};
+        if(name==="spotify_playlist") return {name:"fixture",source:"https://open.spotify.com/playlist/fixture",tracks:[catalog[0],catalog[7],{title:"Missing Song",artist:"Missing Artist",duration:20}],skipped:0};
         return null;
       },
     };
@@ -55,7 +55,7 @@ try {
   await click(".source-search","Найти");
   await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Другая запись"));
   assert.equal(await page.$$eval(".sources-panel table tbody tr",rows=>rows.filter(r=>r.innerText.includes("Remix")).every(r=>[...r.querySelectorAll("button")].at(-1).disabled)),true);
-  await click(".sources-panel","Добавить");
+  await click(".source-results-toolbar","Выбрать всё");
   await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Выбранные треки · 1"));
   await click(".sources-panel","Тест · 1");
   await page.waitForFunction(()=>window.tests.length===1 && document.querySelector(".sources-panel")?.innerText.includes("1.00 МиБ/с"));
@@ -64,7 +64,7 @@ try {
   await page.keyboard.press("Backspace");
   await click(".source-search","Найти");
   await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Track 7"));
-  for(let i=0;i<7;i++) await click(".sources-panel","Добавить");
+  await click(".source-results-toolbar","Выбрать всё");
   await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Выбранные треки · 8"));
   for(const mode of [4,8]){
     await click(".sources-panel","Тест · "+mode);
@@ -78,10 +78,26 @@ try {
   await page.type('[aria-label="Ссылка на плейлист Spotify"]',"https://open.spotify.com/playlist/fixture");
   await click(".workspace-panel","Импортировать список");
   await click(".workspace-panel","Найти в других источниках");
-  await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Импорт из Spotify: 2"));
-  await click(".sources-panel","Проверить список (2)");
-  await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Проверено 2/2 · найдено 1"));
+  await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Импорт из Spotify: 3"));
+  await click(".sources-panel","Проверить список (3)");
+  await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Проверено 3/3 · найдено 2"));
   assert.match(await page.$eval(".source-requests",el=>el.innerText),/Missing Song[\s\S]*Не найдено/);
+  // Desktop and minimum-width layout regression: track names must have
+  // a substantial column rather than inheriting the global 48px index width.
+  for(const width of [1920,1280,740]){
+    await page.setViewport({width,height:900});
+    await page.waitForFunction(()=>document.querySelector(".source-requests table")?.getBoundingClientRect().width>0);
+    const sizes=await page.$eval(".source-requests table",table=>{
+      const track=table.querySelector("tbody tr:nth-child(2) td:first-child");
+      const action=table.querySelector("tbody tr:nth-child(2) td:last-child");
+      return {table:table.getBoundingClientRect().width,col:track.getBoundingClientRect().width,height:track.getBoundingClientRect().height,button:action.querySelector("button").getBoundingClientRect().width};
+    });
+    assert(sizes.col>sizes.table*.32 && sizes.height<230 && sizes.button>55,JSON.stringify({width,...sizes}));
+  }
+  await click(".sources-panel","Очистить выбор");
+  await click(".source-list-toolbar","Выбрать всё");
+  await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Выбранные треки · 2"));
+  assert.equal(await page.evaluate(()=>document.querySelector(".source-list-toolbar .primary").disabled),true);
   console.log("Sources workspace: exact matching, missing track, Spotify handoff and temporary test passed");
 } finally {
   await browser?.close();

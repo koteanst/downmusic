@@ -11,10 +11,12 @@ export function EnginePanel({
   root,
   request,
   onBusy,
+  onSources,
 }: {
   root: string;
   request: DownloadRequest | null;
   onBusy: (busy: boolean) => void;
+  onSources: () => void;
 }) {
   const [engine, setEngine] = useState<Engine>("spotidown");
   const [paths, setPaths] = useState<Record<Engine, string>>({
@@ -78,6 +80,7 @@ export function EnginePanel({
   return (
     <section className="panel workspace-panel">
       <h2>Загрузка по ссылкам</h2>
+      <div className="control-row"><p className="hint">Audius и Jamendo встроены и не требуют отдельного EXE.</p><button disabled={busy} onClick={onSources}>Встроенные источники</button></div>
       <div className="control-row">
         <label className="field">
           <span>Движок</span>
@@ -87,13 +90,13 @@ export function EnginePanel({
             onChange={(event) => setEngine(event.target.value as Engine)}
           >
             <option value="spotidown">Spotidown · MP3</option>
-            <option value="spotdl">spotDL · Spotify → YouTube Music</option>
-            <option value="streamrip">streamrip · Qobuz, TIDAL, Deezer, SoundCloud</option>
+            <option value="spotdl">spotDL · внешняя программа</option>
+            <option value="streamrip">streamrip · внешняя программа</option>
           </select>
         </label>
         {engine !== "spotidown" && (
           <button title={paths[engine]} disabled={busy} onClick={() => void choose()}>
-            {paths[engine] ? "Сменить EXE" : "Выбрать EXE"}
+            {paths[engine] ? "Сменить EXE" : "Выбрать установленный EXE"}
           </button>
         )}
       </div>
@@ -120,7 +123,7 @@ export function EnginePanel({
         <>
           <p className="hint">
             {engine === "spotdl"
-              ? "Ссылки на треки, альбомы и плейлисты Spotify. Аудио подбирается на YouTube Music, формат M4A, без обещания lossless."
+              ? "Дополнительный внешний инструмент; требуется самостоятельно установленная программа. Используйте только для разрешённых загрузок. Источник и качество зависят от найденной записи."
               : "Ссылки на треки, альбомы и плейлисты выбранного сервиса. Качество зависит от источника и настроек отдельно установленного streamrip."}
           </p>
           <label className="field">

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-24
+
+### Fixed
+
+- Allocate readable columns for source results, playlist matches and transfer reports at desktop and minimum window widths, rather than inheriting the global narrow row-number column.
+- Add a visible **Выбрать всё** control above both source result lists. Bulk selection only includes eligible unique results and unambiguous exact playlist matches, and displays the selected count.
+- Clarify that external tools are optional separately installed executables and add a shortcut from Downloads to built-in sources.
+
+### Upgrade
+
+- Update with the existing signed installer. Music files and preferences remain intact; no download engine or source permissions have changed.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { Channel, invoke } from "../diagnostics/commands";
 import { timeLabel, type TrackFields } from "../library/model";
-import { availableModes, exactMatch, parseRequests, type TrackRequest } from "./match";
+import { availableModes, exactMatch, parseRequests, uniqueSelection, unambiguousMatches, type TrackRequest } from "./match";
 import "./sources.css";
 
 type Provider = "audius" | "jamendo";
@@ -54,6 +54,9 @@ export function SourcesPanel({ root, clientId, setClientId, busy, onBusy, onLega
   const ready = provider !== "jamendo" || !!clientId.trim();
   const requests = listMode === "spotify" && imported.length ? imported.map(({ title, artist, duration }) => ({ title, artist, duration })).slice(0, 100) : parseRequests(pasted);
   const modes = availableModes(selected.length);
+  const searchChoices = uniqueSelection([], results.filter(row => !target || exactMatch(target,row)));
+  const listChoices = unambiguousMatches(matches);
+  const pendingCount = (choices: SourceTrack[]) => Math.max(0, uniqueSelection(selected,choices).length-selected.length);
   useEffect(() => { if (imported.length) setListMode("spotify"); setMatches([]); }, [imported]);
 
   function resetResults() {
@@ -102,13 +105,12 @@ export function SourcesPanel({ root, clientId, setClientId, busy, onBusy, onLega
     void search(request);
   }
 
-  function add(row: SourceTrack) {
-    setSelected(old => {
-      if (old.some(item => item.id === row.id) || old.length >= 100) return old;
-      return [...old, row];
-    });
+  function selectTracks(rows: SourceTrack[]) {
+    setSelected(old => uniqueSelection(old, rows));
     setReports([]); setLastDownload(null);
   }
+
+  function add(row: SourceTrack) { selectTracks([row]); }
 
   async function checkList() {
     setMatches([]);
@@ -187,7 +189,12 @@ export function SourcesPanel({ root, clientId, setClientId, busy, onBusy, onLega
       <button className="primary" disabled={disabled || !ready || ![artist,title].some(v=>v.trim())}>Найти</button>
     </form>
     {(notice || operation) && <p className="message" role="status">{operation || notice}</p>}
-    {results.length > 0 && <div className="result-table"><table>
+    {results.length > 0 && <>
+      <div className="control-row source-results-toolbar">
+        <button className="primary" disabled={disabled || pendingCount(searchChoices)===0} onClick={()=>selectTracks(searchChoices)}>Выбрать всё</button>
+        <span className="summary">Можно добавить {pendingCount(searchChoices)} · выбрано {selected.length}</span>
+      </div>
+      <div className="result-table source-results"><table>
       <thead><tr><th>Трек</th><th>Формат</th><th>Совпадение</th><th></th></tr></thead>
       <tbody>{results.map(row => {
         const exact = !target || exactMatch(target, row);
@@ -196,7 +203,7 @@ export function SourcesPanel({ root, clientId, setClientId, busy, onBusy, onLega
           <td>{row.format}</td><td>{target ? exact ? "Точное по метаданным" : "Другая запись" : "Каталог"}</td>
           <td><button disabled={disabled || !exact || added || selected.length >= 100} onClick={() => add(row)}>{added ? "Выбран" : "Добавить"}</button></td></tr>;
       })}</tbody>
-    </table></div>}
+    </table></div></>}
     <h3>Поиск по списку треков</h3>
     {imported.length > 0 && <div className="control-row">
       <button disabled={disabled} aria-pressed={listMode==="spotify"} onClick={()=>{setListMode("spotify");setMatches([]);}}>Импорт Spotify</button>
@@ -206,24 +213,22 @@ export function SourcesPanel({ root, clientId, setClientId, busy, onBusy, onLega
       <label className="field"><span>Вставьте список, одна строка: Исполнитель | Название</span>
         <textarea value={pasted} onChange={e => {setPasted(e.target.value);setMatches([]);}} disabled={disabled} rows={4} placeholder={"IOWA | Маршрутка\nKai Angel | andy warhol"} />
       </label>}
-    <div className="control-row">
+    <div className="control-row source-list-toolbar">
       <button disabled={!ready || disabled || !requests.length} onClick={() => void checkList()}>Проверить список ({requests.length})</button>
       {operation === "Сопоставление списка…" && <button onClick={() => { cancel.current = true; }}>Остановить после запроса</button>}
-      {matches.length > 0 && <span className="summary">Проверено {matches.length}/{requests.length} · найдено {exactCount}</span>}
+      {matches.length > 0 && <>
+        <button className="primary" disabled={disabled || pendingCount(listChoices)===0} onClick={()=>selectTracks(listChoices)}>Выбрать всё</button>
+        <span className="summary">Проверено {matches.length}/{requests.length} · найдено {exactCount} · можно добавить {pendingCount(listChoices)} · выбрано {selected.length}</span>
+      </>}
     </div>
     {!!requests.length && <div className="source-requests result-table"><table>
       <thead><tr><th>Трек</th><th>Результат</th><th></th></tr></thead><tbody>
       {requests.map((request, i) => <tr key={i}><td><strong>{request.title}</strong><small>{request.artist}</small></td>
         <td>{matches[i]?.error ? matches[i].error : matches[i] ? matches[i].exact.length ? "Точных: " + matches[i].exact.length : "Не найдено" : "Не проверен"}</td>
-        <td><button disabled={disabled || !ready} onClick={() => chooseRequest(request)}>Поиск</button>
-          {matches[i]?.exact.length === 1 && <button disabled={disabled || selected.some(s=>s.id===matches[i].exact[0].id) || selected.length>=100} onClick={()=>add(matches[i].exact[0])}>Добавить</button>}</td></tr>)}
+        <td><div className="source-row-actions"><button disabled={disabled || !ready} onClick={() => chooseRequest(request)}>Поиск</button>
+          {matches[i]?.exact.length === 1 && <button disabled={disabled || selected.some(s=>s.id===matches[i].exact[0].id) || selected.length>=100} onClick={()=>add(matches[i].exact[0])}>Добавить</button>}</div></td></tr>)}
       </tbody>
     </table></div>}
-    {matches.length > 0 && <button disabled={disabled || !matches.some(row=>row.exact.length===1)} onClick={()=>{
-      const unique=new Map(selected.map(row=>[row.id,row]));
-      matches.forEach(row=>{if(row.exact.length===1)unique.set(row.exact[0].id,row.exact[0]);});
-      setSelected([...unique.values()].slice(0,100));setReports([]);setLastDownload(null);
-    }}>Добавить однозначные совпадения</button>}
     <h3>Выбранные треки · {selected.length}</h3>
     <p className="hint">Для загрузки можно выбрать до 100 треков, для теста от одного до восьми. Каждый режим повторно скачивает тот же набор файлов во временную папку, максимум 64 МиБ и 60 секунд на трек, не изменяя библиотеку. Скорость учитывает время разрешения адресов и проверки файлов, а не только сеть.</p>
     {!!selected.length && <div className="source-selected">
@@ -241,17 +246,17 @@ export function SourcesPanel({ root, clientId, setClientId, busy, onBusy, onLega
     <div className="control-row">
       {[1,4,8].map(mode=><button key={mode} disabled={disabled || !modes.includes(mode) || !ready} onClick={()=>void transfer(mode,false)}>Тест · {mode}</button>)}
     </div>
-    {reports.length>0&&<div className="result-table"><table><thead><tr><th>Параллельно</th><th>Скорость</th><th>Время</th><th>Объём</th><th>Файлы</th></tr></thead>
+    {reports.length>0&&<div className="result-table source-report"><table><thead><tr><th>Параллельно</th><th>Скорость</th><th>Время</th><th>Объём</th><th>Файлы</th></tr></thead>
       <tbody>{reports.map(report=><tr key={report.concurrency}><td>{report.concurrency}</td><td>{rate(report)}</td><td>{(report.elapsedMs/1000).toFixed(2)} с</td><td>{bytesLabel(report.bytes)}</td><td>{report.successes}/{report.rows.length}</td></tr>)}</tbody>
     </table></div>}
     {history.length>0&&<details><summary>История тестов источников ({history.length})</summary>
       <p className="hint">Сравнение разных форматов и наборов треков приблизительное.</p>
-      <div className="result-table"><table><thead><tr><th>Источник</th><th>Формат</th><th>Параллельно</th><th>Скорость</th><th>Время</th><th>Файлы</th></tr></thead>
+      <div className="result-table source-history"><table><thead><tr><th>Источник</th><th>Формат</th><th>Параллельно</th><th>Скорость</th><th>Время</th><th>Файлы</th></tr></thead>
       <tbody>{history.map((report,i)=><tr key={report.timestamp+"-"+i}><td>{report.provider}</td><td>{report.format}</td><td>{report.concurrency}</td><td>{rate(report)}</td><td>{(report.elapsedMs/1000).toFixed(2)} с</td><td>{report.successes}/{report.rows.length}</td></tr>)}</tbody>
       </table></div>
     </details>}
     {lastDownload && <p className="summary">Сохранено {lastDownload.successes}/{lastDownload.rows.length}</p>}
-    {!!progress.length && <div className="result-table"><table><thead><tr><th>Трек</th><th>Время</th><th>Результат</th></tr></thead>
+    {!!progress.length && <div className="result-table source-progress"><table><thead><tr><th>Трек</th><th>Время</th><th>Результат</th></tr></thead>
       <tbody>{progress.map(row=><tr key={row.id}><td>{row.title}</td><td>{(row.elapsedMs/1000).toFixed(2)} с</td><td>{row.error || (row.filename ?? bytesLabel(row.bytes))}</td></tr>)}</tbody>
     </table></div>}
   </section>;
