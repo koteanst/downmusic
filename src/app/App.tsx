@@ -23,7 +23,7 @@ import { SourcesPanel } from "../features/sources/SourcesPanel";
 import type { TrackFields } from "../features/library/model";
 import { QuickQueue } from "../features/downloads/QuickDownloads";
 
-const views = [["musicbrainz", "Поиск"], ["sources", "Источники"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["analysis", "Анализ"], ["settings", "Настройки"]] as const;
+const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["analysis", "Анализ"], ["sources", "Источники"], ["settings", "Настройки"]] as const;
 
 function duration(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
