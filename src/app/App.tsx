@@ -219,7 +219,7 @@ export function App() {
       </div>
       <div hidden={view !== "downloads" || installingUpdate}>
         <QuickQueue queue={queue}/>
-        <EnginePanel key={request?.id ?? 0} root={folder} request={request} onBusy={setExternalBusy} />
+        <EnginePanel key={request?.id ?? 0} root={folder} request={request} onBusy={setExternalBusy} onSources={()=>setView("sources")} />
       </div>
       {view === "analysis" && !installingUpdate && <AnalysisPanel key={folder} root={folder}/>}
       <div className="library-view" hidden={view !== "library" || installingUpdate}>

@@ -7,3 +7,33 @@
 .sources-panel textarea { min-height: 86px; width: 100%; resize: vertical; }
 .sources-panel td small { display: block; opacity: .8; }
 @media (max-width: 760px) { .source-search { grid-template-columns: 1fr; } }
+
+/* Global tables reserve the first column for a row number. Source tables
+   have no row-number column; explicitly reset those legacy widths. */
+.sources-panel .result-table th:nth-child(n),
+.sources-panel .result-table td:nth-child(n) {
+  width: auto;
+  padding: 10px 12px;
+}
+.sources-panel .result-table {
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
+}
+.sources-panel .result-table table { min-width: 560px; table-layout: fixed; }
+.sources-panel .source-results th:nth-child(2) { width: 90px; }
+.sources-panel .source-results th:nth-child(3) { width: 160px; }
+.sources-panel .source-results th:nth-child(4) { width: 130px; }
+.sources-panel .source-requests th:nth-child(2) { width: 150px; }
+.sources-panel .source-requests th:nth-child(3) { width: 180px; }
+.sources-panel .source-progress th:nth-child(2) { width: 110px; }
+.sources-panel .source-progress th:nth-child(3) { width: 36%; }
+.sources-panel .source-report table,
+.sources-panel .source-history table { table-layout: auto; }
+.sources-panel .source-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sources-panel .result-table button { white-space: nowrap; flex-shrink: 0; }
+.sources-panel .source-row-actions button { padding: 6px 10px; }
+.sources-panel .source-selection > span { min-width: 0; overflow-wrap: anywhere; }
+.sources-panel .source-selection > button { flex-shrink: 0; }
+.sources-panel .source-results td:first-child strong,
+.sources-panel .source-requests td:first-child strong { overflow-wrap: break-word; }
