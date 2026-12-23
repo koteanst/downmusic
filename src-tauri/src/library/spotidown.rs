@@ -15,6 +15,7 @@ use tauri::State;
 use tempfile::NamedTempFile;
 
 const SCRIPT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/adapter.cjs"));
+static BROWSER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const PREFIX: &str = "https://open.spotify.com/track/";
 
 #[derive(Deserialize, Serialize)]
@@ -59,7 +60,9 @@ async fn search(input: &str) -> Result<Reply, String> {
         .ok_or("Нет ответа Spotidown.".into())
 }
 async fn adapter(input: Vec<String>, download: bool) -> Result<Vec<Reply>, String> {
+    let browser_guard = BROWSER_LOCK.lock().await;
     tauri::async_runtime::spawn_blocking(move || {
+        let _browser_guard = browser_guard;
         let node =
             PathBuf::from(std::env::var_os("ProgramFiles").ok_or("Не найдена папка программ.")?)
                 .join("nodejs/node.exe");
