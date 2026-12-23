@@ -7,14 +7,6 @@ import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 // Exercise the bundled adapter's actual stdin/JSON interface without contacting an external site.
-const bundle = buildSync({
-  entryPoints: [resolve("scripts/spotidown/adapter.ts")],
-  bundle: true,
-  platform: "node",
-  target: "node22",
-  write: false,
-  alias: { "puppeteer-core": resolve("scripts/spotidown/browser-test-fixture.cjs") },
-}).outputFiles[0].text;
 
 function run({ edge, chrome, localChrome, mode }) {
   const root = mkdtempSync(join(tmpdir(), "downmusic-browser-test-"));
@@ -31,21 +23,27 @@ function run({ edge, chrome, localChrome, mode }) {
       writeFileSync(path, "");
     }
     const input = [["fixture"], false];
-    // Node sorts Windows environment names case-insensitively and uses the
-    // first matching key. Remove inherited case variants before overriding.
-    const environment = Object.fromEntries(Object.entries(process.env).filter(
-      ([key]) => !["programfiles(x86)", "programfiles", "localappdata"].includes(key.toLowerCase()),
-    ));
+    // Freeze discovery inputs in the test bundle. Windows may populate
+    // standard installation variables when starting a child process.
+    // The production smoke test separately exercises the real environment.
+    const environment = {
+      "ProgramFiles(x86)": machine,
+      ProgramFiles: machine,
+      LOCALAPPDATA: local,
+      DM_BROWSER_FIXTURE: mode,
+    };
+    const bundle = buildSync({
+      entryPoints: [resolve("scripts/spotidown/adapter.ts")],
+      bundle: true,
+      platform: "node",
+      target: "node22",
+      write: false,
+      define: { "process.env": JSON.stringify(environment) },
+      alias: { "puppeteer-core": resolve("scripts/spotidown/browser-test-fixture.cjs") },
+    }).outputFiles[0].text;
     const child = spawnSync(process.execPath, ["--input-type=commonjs", "-", Buffer.from(JSON.stringify(input)).toString("base64")], {
       input: bundle,
       encoding: "utf8",
-      env: {
-        ...environment,
-        "ProgramFiles(x86)": machine,
-        ProgramFiles: machine,
-        LOCALAPPDATA: local,
-        DM_BROWSER_FIXTURE: mode,
-      },
       timeout: 10000,
     });
     assert.equal(child.status, 0, child.stderr);
