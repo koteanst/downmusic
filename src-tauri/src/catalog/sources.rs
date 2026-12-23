@@ -208,7 +208,13 @@ fn audius_error(error: reqwest::Error) -> String {
     if error.is_timeout() {
         return "Audius не ответил вовремя.".into();
     }
-    "Audius недоступен или вернул неожиданные данные.".into()
+    if error.is_connect() {
+        return "Не удалось подключиться к Audius. Проверьте сеть и системные сертификаты.".into();
+    }
+    if error.is_decode() {
+        return "Audius вернул неожиданный формат данных.".into();
+    }
+    "Audius недоступен.".into()
 }
 
 #[tauri::command]
