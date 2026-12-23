@@ -1,7 +1,5 @@
 // Adapted from ferrymehdi/spotidown fd45e62 (MIT, see LICENSE).
-import puppeteer from "puppeteer-core";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { browserCandidates, BrowserStartupFailure, openBrowser } from "./browser";
 
 function extractTrackFormFields(html: string) {
   const dataMatch = html.match(/name="data" value='([^']+)'/);
@@ -63,6 +61,7 @@ function checkHTTP(status: number) {
 
 function failure(error: unknown, stage: number) {
   if (error instanceof AdapterFailure) return error;
+  if (error instanceof BrowserStartupFailure) return new AdapterFailure(error.code, error.message);
   const message = String(error);
   if (/ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED/.test(message))
     return new AdapterFailure(1006, "Не удалось подключиться к Spotidown. Проверьте интернет и DNS.");
@@ -84,26 +83,16 @@ function failure(error: unknown, stage: number) {
   );
 }
 
-async function resolve(inputs: string[], download: boolean) {
+async function resolve(inputs: string[], download: boolean, signal: AbortSignal) {
   const stage = 1001;
   try {
-    const executablePath = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles]
-      .flatMap((root) =>
-        root
-          ? ["Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe"].map((p) =>
-              join(root, p),
-            )
-          : [],
-      )
-      .find((p) => existsSync(p));
-    if (!executablePath) throw new AdapterFailure(1000, "Установите Microsoft Edge или Chrome.");
-    const browser = await puppeteer.launch({ executablePath, headless: true, timeout: 18000 });
+    const browser = await openBrowser(browserCandidates(), inputs.length, signal);
     try {
       return await Promise.all(
-        inputs.map(async (input) => {
-          let stage = 1001;
+        inputs.map(async (input, index) => {
+          let stage = 1002;
           try {
-            const page = await browser.newPage();
+            const page = browser.pages[index];
             page.setDefaultTimeout(25000);
             stage = 1002;
             const home = await page.goto("https://spotidown.app/", { waitUntil: "domcontentloaded" });
@@ -201,7 +190,7 @@ async function resolve(inputs: string[], download: boolean) {
         }),
       );
     } finally {
-      await browser.close().catch(() => {});
+      await browser.close();
     }
   } catch (e) {
     throw failure(e, stage);
@@ -215,15 +204,19 @@ const [inputs, download] = JSON.parse(Buffer.from(process.argv[2], "base64").toS
   string[],
   boolean,
 ];
+const controller = new AbortController();
+let expired = false;
 const timer = setTimeout(() => {
+  expired = true;
+  controller.abort();
   console.log(JSON.stringify(inputs.map(() => ({ code: 1012, error: "Превышено время работы Spotidown." }))));
   process.exitCode = 1;
-  setTimeout(() => process.exit(1), 200);
-}, 90000);
+  setTimeout(() => process.exit(1), 2000);
+}, 180000);
 timer.unref();
-resolve(inputs, download)
+resolve(inputs, download, controller.signal)
   .catch((e: AdapterFailure) => inputs.map(() => rejection(e)))
   .then((v) => {
     clearTimeout(timer);
-    console.log(JSON.stringify(v));
+    if (!expired) console.log(JSON.stringify(v));
   });

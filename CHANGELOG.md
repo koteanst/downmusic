@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-23
+
+### Fixed
+
+- Recover from browser startup or tab creation failures by trying another installed Edge or Chrome. Discover per-user installations, bound startup attempts, and close only the background processes owned by the app.
+- Prevent overlapping browser bridge launches from simultaneous search and download operations. Keep group tabs available for parallel work.
+- Report distinct, sanitized browser startup failure reasons rather than telling users to close their own browser windows. Windows CI verifies browser fallback using local pages without contacting the external service.
+
+### Upgrade
+
+- Install through Settings → Updates or the signed Windows installer. Local files and preferences remain unchanged. If all installed browsers are blocked by machine policy or fail to start, the error lists the reason category for each attempted installation.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
