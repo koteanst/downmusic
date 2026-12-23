@@ -56,33 +56,40 @@ export async function openBrowser(
   const errors: string[] = [];
   for (const candidate of candidates) {
     if (signal.aborted) break;
-    const controller = new AbortController();
-    const propagateAbort = () => controller.abort();
-    signal.addEventListener("abort", propagateAbort, { once: true });
+    let abandoned = false;
     let browser: Browser | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let closing: Promise<void> | undefined;
     const close = async () => {
+      abandoned = true;
       clearTimeout(timer);
-      signal.removeEventListener("abort", propagateAbort);
-      if (!browser) {
-        controller.abort();
-        return;
-      }
-      // A hung browser must not prevent the next attempt. Kill only the child
-      // launched by this attempt, never the user's running browser instances.
-      let closeTimer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          browser.close().catch(() => {}),
-          new Promise<void>((done) => {
-            closeTimer = setTimeout(done, 2000);
-          }),
-        ]);
-      } finally {
-        clearTimeout(closeTimer);
-        controller.abort();
-      }
+      signal.removeEventListener("abort", onAbort);
+      if (!browser) return;
+      if (closing) return closing;
+      const ownedBrowser = browser;
+      closing = (async () => {
+        let closeTimer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            ownedBrowser.close().catch(() => {}),
+            new Promise<void>((done) => {
+              closeTimer = setTimeout(done, 2000);
+            }),
+          ]);
+        } finally {
+          clearTimeout(closeTimer);
+          // Puppeteer handles normal process-tree cleanup. If shutdown stalls,
+          // terminate only the child handle it actually returned.
+          const child = ownedBrowser.process?.();
+          if (child && child.exitCode === null && child.signalCode === null) {
+            try { child.kill(); } catch { /* Already exited. */ }
+          }
+        }
+      })();
+      return closing;
     };
+    const onAbort = () => { void close(); };
+    signal.addEventListener("abort", onAbort, { once: true });
     try {
       const pages = await Promise.race([
         (async () => {
@@ -92,10 +99,9 @@ export async function openBrowser(
             timeout: 15000,
             protocolTimeout: 25000,
             waitForInitialPage: false,
-            signal: controller.signal,
           });
-          if (controller.signal.aborted) {
-            await browser.close().catch(() => {});
+          if (abandoned || signal.aborted) {
+            await close();
             throw new Error("Launch timeout");
           }
           // Check every required tab before starting any request. A browser
@@ -104,7 +110,6 @@ export async function openBrowser(
         })(),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => {
-            controller.abort();
             reject(new Error("Launch timeout"));
           }, 15000);
         }),
