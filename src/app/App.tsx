@@ -19,9 +19,11 @@ import {Signal,Icon} from "./Signal";
 import { useScale } from "../features/settings/useScale";
 import { SettingsNav, tabs, type SettingsTab } from "../features/settings/SettingsNav";
 import { useQuickDownloads } from "../features/downloads/useQuickDownloads";
+import { SourcesPanel } from "../features/sources/SourcesPanel";
+import type { TrackFields } from "../features/library/model";
 import { QuickQueue } from "../features/downloads/QuickDownloads";
 
-const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["analysis", "Анализ"], ["settings", "Настройки"]] as const;
+const views = [["musicbrainz", "Поиск"], ["downloads", "Загрузки"], ["library", "Библиотека"], ["analysis", "Анализ"], ["sources", "Источники"], ["settings", "Настройки"]] as const;
 
 function duration(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -57,6 +59,7 @@ export function App() {
   const queue = useQuickDownloads(folder, chooseFolder);
   const [request, setRequest] = useState<(DownloadRequest & { id: number }) | null>(null);
   const [externalBusy, setExternalBusy] = useState(false);
+  const [sourceTracks, setSourceTracks] = useState<TrackFields[]>([]);
   const [jamendoCollection, setJamendoCollection] = useState("");
   const [installingUpdate, setInstallingUpdate] = useState(false);
   const busy = Boolean(pending) || externalBusy || installingUpdate;
@@ -206,10 +209,13 @@ export function App() {
       {folderError && <p className="message error" role="alert">{folderError}</p>}
       <div hidden={view !== "musicbrainz" || installingUpdate}><div className="hero"><Signal/><div><small>DOWNMUSIC  /  DISCOVERY</small><h2>Поиск музыки</h2><p>Треки, альбомы и плейлисты</p></div></div><MusicBrainzPanel queue={queue} folders={folders} remember={remember} busy={busy}/></div>
       <div hidden={settings !== "spotify" || installingUpdate}>
-        <SpotifyPanel queue={queue} root={folder} onDownload={(link, collection) => {
+        <SpotifyPanel queue={queue} root={folder} onSources={(tracks)=>{setSourceTracks(tracks);setView("sources");}} onDownload={(link, collection) => {
           if (busy) return;
           setRequest({ link, collection, id: Date.now() }); setView("downloads");
         }} />
+      </div>
+      <div hidden={view !== "sources" || installingUpdate}>
+        <SourcesPanel root={folder} clientId={clientId} setClientId={(value)=>{setClientId(value);localStorage.setItem("jamendo-client-id",value.trim());}} busy={busy || queue.active>0} onBusy={setExternalBusy} imported={sourceTracks} chooseFolder={chooseFolder} onLegacy={()=>setView("musicbrainz")} />
       </div>
       <div hidden={view !== "downloads" || installingUpdate}>
         <QuickQueue queue={queue}/>

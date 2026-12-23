@@ -32,6 +32,8 @@ pub enum Operation {
     SpotidownSearch,
     SpotidownSave,
     SpotidownGroup,
+    SourceSearch,
+    SourceTransfer,
     DownloadBatch,
     ExportPlaylist,
     UpdateChannelConfigured,

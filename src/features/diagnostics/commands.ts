@@ -18,6 +18,8 @@ export const names = {
   spotidown_search: "Поиск Spotidown",
   spotidown_group: "Группа Spotidown",
   spotidown_save: "Загрузка Spotidown",
+  source_search: "Поиск источника",
+  source_transfer: "Загрузка / тест источника",
   download_batch: "Пакет Jamendo",
   export_playlist: "Экспорт M3U8",
   update_channel_configured: "Канал обновлений",
@@ -57,7 +59,8 @@ export async function observe<T>(operation: Operation, work: () => Promise<T>): 
       );
       return result;
     }
-    const partial =
+    const sourcePartial = operation === "source_transfer" && !!result && typeof result === "object" && "rows" in result && Array.isArray(result.rows) && result.rows.some((row) => row.error);
+    const partial = sourcePartial ||
       operation === "download_batch" && Array.isArray(result) && result.some((row) => row?.result?.Err);
     record(operation, partial ? "partial" : "success", start);
     return result;

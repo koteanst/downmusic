@@ -10,7 +10,7 @@ type SpotifyTrack = TrackFields & { cover?: string };
 type SearchPage = { tracks: SpotifyTrack[]; nextOffset: number | null };
 type Playlist = { name: string; description?: string; source: string; tracks: SpotifyTrack[]; skipped: number };
 
-export function SpotifyPanel({ root, onDownload, queue }: { queue: QuickDownloads; root: string; onDownload: (link: string, collection?: string) => void }) {
+export function SpotifyPanel({ root, onDownload, queue, onSources }: { queue: QuickDownloads; root: string; onDownload: (link: string, collection?: string) => void; onSources: (tracks: TrackFields[]) => void }) {
   const [clientId, setClientId] = useState(localStorage.getItem("spotify-client-id") ?? "");
   const [connected, setConnected] = useState(false);
   const [query, setQuery] = useState("");
@@ -74,6 +74,7 @@ export function SpotifyPanel({ root, onDownload, queue }: { queue: QuickDownload
     {playlist && <div className="playlist-heading">
       <button className="link-button" onClick={() => void invoke("open_music_link", { link: playlist.source }).catch((error) => setNotice(String(error)))}>{playlist.name} ↗</button>
       <button className="primary" disabled={!!busy||!playlist.tracks.some(t=>t.source)} onClick={()=>void queue.save(playlist.tracks)}>Скачать доступные треки</button>
+      <button disabled={!!busy || !playlist.tracks.length} onClick={() => onSources(playlist.tracks)}>Найти в других источниках</button>
       {playlist.description && <small>{playlist.description}</small>}
       <p className="summary">{playlist.tracks.length} треков{playlist.skipped ? " · пропущено " + playlist.skipped : ""}</p>
       <button disabled={!root || !!busy || !playlist.tracks.length} onClick={() => void run("Сопоставление…", async () => {
