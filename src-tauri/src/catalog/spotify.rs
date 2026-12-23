@@ -352,6 +352,8 @@ pub fn open_music_link(link: String) -> Result<(), String> {
                     | "itunes.apple.com"
                     | "www.beatport.com"
                     | "bandcamp.com"
+                    | "audius.co"
+                    | "www.jamendo.com"
             )
         )
     {

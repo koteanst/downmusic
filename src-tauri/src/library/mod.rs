@@ -6,6 +6,7 @@ mod metadata;
 pub mod playback;
 mod playlist;
 mod reuse;
+pub mod source_transfer;
 pub mod spotidown;
 pub mod waveform;
 

@@ -1,4 +1,5 @@
 pub mod musicbrainz;
+pub mod sources;
 pub mod spotify;
 
 use reqwest::{redirect, Client, Url};

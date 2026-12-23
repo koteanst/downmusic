@@ -11,7 +11,7 @@
 - Original files only; honor download availability and access restrictions.
 - Never route user metadata into a provider without explicit action; no new legacy provider download methods.
 - No overwrites; temporary benchmark files disappear automatically.
-- 1, 4 and 8 concurrency; max 8 distinct selected tracks; stop new work after rate limit.
+- 1, 4 and 8 concurrency; max 8 distinct selected tracks for benchmarks, 100 for downloads; stop new work after rate limit.
 
 ## Tasks
 - [ ] Lock provider eligibility, exact-match and format behavior with tests; add official Audius and Jamendo search.

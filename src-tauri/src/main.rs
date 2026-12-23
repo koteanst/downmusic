@@ -40,6 +40,8 @@ fn main() {
             diagnostics::clear_events,
             diagnostics::open_logs,
             catalog::search,
+            catalog::sources::source_search,
+            library::source_transfer::source_transfer,
             catalog::musicbrainz::musicbrainz_search,
             catalog::spotify::spotify_login,
             catalog::spotify::spotify_search,

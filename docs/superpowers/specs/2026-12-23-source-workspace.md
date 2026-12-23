@@ -7,7 +7,7 @@ from the existing authenticated Spotify playlist import. Report missing or
 different versions instead of automatically substituting remixes, covers or
 similarly named tracks. A provider search is not proof of catalog equivalence.
 
-Provide a native original-file download with explicit user selection. Audius
+Provide a native original-file download with explicit user selection (up to 100). Audius
 requires public, available, ungated, author-enabled original download access;
 recheck track details before every transfer. No stream capture, authentication
 workarounds or paid/gated downloads. Jamendo uses its official API and explicit
@@ -20,7 +20,7 @@ is not expanded, nor used for new download benchmarks.
 Benchmark the same selected 1–8 distinct authorized tracks at concurrency
 1/4/8 (disable a mode when fewer tracks are selected). Run only on an explicit
 click; measure total bytes, elapsed time, success/failure, and throughput using
-temporary files, with 64 MiB per track (512 MiB per run) and bounded timeouts.
+temporary files, with 64 MiB and 60 seconds per track (512 MiB per run).
 Do not start new waves after HTTP 429; label a partial result. Do not retain
 benchmark files or silently use cached results, and do not display fabricated speed.
 
