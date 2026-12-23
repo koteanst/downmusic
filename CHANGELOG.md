@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- Open **Источники** to search author-enabled Audius original downloads or the Jamendo catalog (FLAC or MP3). Select an original, lossless container or a specific file format. Spotidown remains available through the existing Search workspace.
+- Search a specific artist and song, paste a list in Artist | Title format, or send an imported Spotify playlist to the source workspace. Compare title, artist and known duration and display missing or different versions; only unambiguous exact matches are added in bulk.
+- Select up to 100 tracks for original-file downloads, or up to eight for temporary end-to-end transfer tests with 1, 4 and 8 concurrent jobs. Show throughput, successful bytes, elapsed time, individual errors and a session history. Tests discard temporary files and stop new waves at HTTP 429.
+- Recheck author download permission before retrieving a track, reject unexpected formats and private mirror addresses, preserve original bytes and save source attribution in a sidecar. Existing files are not overwritten.
+
+### Changed
+
+- Support standard system-trusted TLS certificates without disabling validation. Add native source tests and a Windows browser workspace test using synthetic IPC fixtures.
+
+### Upgrade
+
+- Update with the signed installer. The existing library and settings are preserved. Alternative catalogs do not guarantee availability of tracks from Spotify; an original FLAC container is not proof of the mastering source. Live Audius mirror access depends on network and DNS availability.
+
 ## [0.4.1] - 2026-12-23
 
 ### Fixed
