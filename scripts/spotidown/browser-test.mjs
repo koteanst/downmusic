@@ -13,7 +13,6 @@ const bundle = buildSync({
   platform: "node",
   target: "node22",
   write: false,
-  define: {},
   alias: { "puppeteer-core": resolve("scripts/spotidown/browser-test-fixture.cjs") },
 }).outputFiles[0].text;
 
@@ -32,11 +31,16 @@ function run({ edge, chrome, localChrome, mode }) {
       writeFileSync(path, "");
     }
     const input = [["fixture"], false];
+    // Node sorts Windows environment names case-insensitively and uses the
+    // first matching key. Remove inherited case variants before overriding.
+    const environment = Object.fromEntries(Object.entries(process.env).filter(
+      ([key]) => !["programfiles(x86)", "programfiles", "localappdata"].includes(key.toLowerCase()),
+    ));
     const child = spawnSync(process.execPath, ["--input-type=commonjs", "-", Buffer.from(JSON.stringify(input)).toString("base64")], {
       input: bundle,
       encoding: "utf8",
       env: {
-        ...process.env,
+        ...environment,
         "ProgramFiles(x86)": machine,
         ProgramFiles: machine,
         LOCALAPPDATA: local,
