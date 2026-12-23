@@ -54,15 +54,27 @@ try {
   await page.type(".source-search label:nth-child(2) input","Track 0");
   await click(".source-search","Найти");
   await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Другая запись"));
-  assert.equal(await page.$$eval(".sources-panel table tbody tr",rows=>rows.filter(r=>r.innerText.includes("Remix")).every(r=>r.querySelector("button:last-child").disabled)),true);
+  assert.equal(await page.$$eval(".sources-panel table tbody tr",rows=>rows.filter(r=>r.innerText.includes("Remix")).every(r=>[...r.querySelectorAll("button")].at(-1).disabled)),true);
   await click(".sources-panel","Добавить");
   await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Выбранные треки · 1"));
   await click(".sources-panel","Тест · 1");
   await page.waitForFunction(()=>window.tests.length===1 && document.querySelector(".sources-panel")?.innerText.includes("1.00 МиБ/с"));
   assert.deepEqual(await page.evaluate(()=>window.tests[0]),{concurrency:1,ids:["id0"],directory:null});
+  await page.click(".source-search label:nth-child(2) input",{clickCount:3});
+  await page.keyboard.press("Backspace");
+  await click(".source-search","Найти");
+  await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Track 7"));
+  for(let i=0;i<7;i++) await click(".sources-panel","Добавить");
+  await page.waitForFunction(()=>document.querySelector(".sources-panel")?.innerText.includes("Выбранные треки · 8"));
+  for(const mode of [4,8]){
+    await click(".sources-panel","Тест · "+mode);
+    await page.waitForFunction(mode=>window.tests.some(r=>r.concurrency===mode)&&!document.querySelector(".sources-panel button[aria-pressed='true']").disabled,{},mode);
+  }
+  assert.deepEqual(await page.evaluate(()=>window.tests.slice(1).map(r=>[r.concurrency,r.ids.length,r.directory])),[[4,8,null],[8,8,null]]);
   await click(".rail nav","Настройки");
   await page.evaluate(()=>[...document.querySelectorAll(".settings-tabs button")].find(b=>b.innerText.includes("Spotify")).click());
   await click(".workspace-panel","Войти в Spotify");
+  await page.waitForFunction(()=>[...document.querySelectorAll(".workspace-panel button")].some(b=>b.textContent==="Войти заново"&&!b.disabled));
   await page.type('[aria-label="Ссылка на плейлист Spotify"]',"https://open.spotify.com/playlist/fixture");
   await click(".workspace-panel","Импортировать список");
   await click(".workspace-panel","Найти в других источниках");
