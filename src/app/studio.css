@@ -310,7 +310,8 @@ progress {
 .journal table {min-width:630px}
 .journal th:first-child,.journal td:first-child {width:96px}
 .journal th:nth-child(3),.journal th:nth-child(4) {width:100px}
-.journal th:last-child {width:26%}
+.journal th:last-child {width:36%}
+.journal td:last-child small {display:block;white-space:normal;overflow-wrap:anywhere}
 .library-grid .track > div { min-width: 0; }
 .artwork {
   flex: 0 0 44px;

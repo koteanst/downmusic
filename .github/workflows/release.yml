@@ -83,7 +83,9 @@ jobs:
         run: node scripts/sources/workspace-test.mjs
       - name: Test browser startup and Windows fallback
         run: |
-          node --test scripts/spotidown/browser-test.mjs
+          node --test scripts/spotidown/browser-test.mjs scripts/spotidown/diagnostics-test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/spotidown/journal-smoke.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/spotidown/browser-smoke.mjs
       - name: Check Rust formatting

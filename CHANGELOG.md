@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-29
+
+### Fixed
+
+- Distinguish an unsubmitted provider request from a request that timed out, a browser-reported network failure, an HTTP denial, empty or HTML responses, invalid JSON, and unexpected response structure.
+- Bound the file-response wait, clean up request listeners on completion or cancellation, and retry only ordinary pre-submission transient search failures once. Never retry access denials or malformed responses automatically.
+
+### Added
+
+- Show per-item provider diagnostics in Settings → Journal: stage, reason, HTTP status when available, elapsed time, batch and attempt. Copy the visible journal entries for troubleshooting.
+- Keep diagnostics local and structured; do not expose raw provider responses, links, tokens, cookies, or track names in the journal.
+- Test failure handling with synthetic browser responses, and verify the journal in the Windows browser smoke test.
+
+### Upgrade
+
+- Install the signed update without reinstalling the local music library. Connectivity and provider availability still depend on the network and external service; no access restrictions are bypassed.
+
 ## [0.5.1] - 2026-12-24
 
 ### Fixed
