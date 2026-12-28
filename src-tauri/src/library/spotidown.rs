@@ -1,6 +1,6 @@
 use super::{filename_part, finish_file, io_error, metadata::fetch_cover, write_audio, SavedTrack};
 use crate::catalog::{Catalog, Track};
-use crate::diagnostics::{Journal, Operation, Outcome};
+use crate::diagnostics::{Context, Journal, Operation, Outcome, ProviderDetail};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use lofty::file::FileType;
 use reqwest::{Client, Url};
@@ -9,11 +9,13 @@ use std::{
     io::Write,
     path::PathBuf,
     process::{Command, Stdio},
+    sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
 use tauri::State;
 use tempfile::NamedTempFile;
 
+static NEXT_BATCH: AtomicU64 = AtomicU64::new(1);
 const SCRIPT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/adapter.cjs"));
 static BROWSER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const PREFIX: &str = "https://open.spotify.com/track/";
@@ -36,9 +38,44 @@ struct Reply {
     error: Option<String>,
     code: Option<u16>,
     transient: bool,
+    detail: Option<ProviderDetail>,
 }
 
 impl Reply {
+    fn record(
+        &self,
+        journal: &Journal,
+        operation: Operation,
+        batch: u64,
+        item: usize,
+        total: usize,
+        attempt: u8,
+        retrying: bool,
+    ) {
+        if let Some(provider) = self.detail {
+            let outcome = if retrying {
+                Outcome::Retry
+            } else if self.error.is_some() {
+                Outcome::Failed
+            } else {
+                Outcome::Success
+            };
+            journal.log_detail(
+                operation,
+                outcome,
+                provider.elapsed,
+                self.code,
+                Some(Context {
+                    batch,
+                    item,
+                    total,
+                    attempt,
+                    provider,
+                }),
+            );
+        }
+    }
+
     fn checked(self) -> Result<Self, String> {
         if let Some(error) = self.error {
             return Err(format!("[{}] {error}", self.code.unwrap_or(1005)));
@@ -109,16 +146,16 @@ pub async fn spotidown_search(
     if query.contains("://") && !query.starts_with("https://open.spotify.com/") {
         return Err("[1016] Поддерживаются ссылки open.spotify.com.".into());
     }
-    let start = std::time::Instant::now();
+    let batch = NEXT_BATCH.fetch_add(1, Ordering::Relaxed);
     let mut reply = search(query).await?;
-    if reply.transient && reply.error.is_some() {
-        journal.log(
-            Operation::SpotidownSearch,
-            Outcome::Retry,
-            start.elapsed().as_millis() as u64,
-            reply.code,
-        );
+    let retry = reply.transient
+        && matches!(reply.code, Some(1008 | 502 | 503 | 504))
+        && reply.error.is_some();
+    reply.record(&journal, Operation::SpotidownSearch, batch, 1, 1, 1, retry);
+    if retry {
+        tokio::time::sleep(Duration::from_millis(500)).await;
         reply = search(query).await?;
+        reply.record(&journal, Operation::SpotidownSearch, batch, 1, 1, 2, false);
     }
     Ok(reply.checked()?.tracks)
 }
@@ -135,6 +172,7 @@ fn trusted(raw: &str, host: &str) -> Option<Url> {
 
 #[tauri::command]
 pub async fn spotidown_group(
+    journal: State<'_, Journal>,
     catalog: State<'_, Catalog>,
     directory: PathBuf,
     sources: Vec<String>,
@@ -145,6 +183,18 @@ pub async fn spotidown_group(
     }
     let _guard = catalog.download_lock.lock().await;
     let replies = adapter(sources.clone(), true).await?;
+    let batch = NEXT_BATCH.fetch_add(1, Ordering::Relaxed);
+    for (index, reply) in replies.iter().enumerate() {
+        reply.record(
+            &journal,
+            Operation::SpotidownGroup,
+            batch,
+            index + 1,
+            replies.len(),
+            1,
+            false,
+        );
+    }
     let http = Client::builder()
         .timeout(Duration::from_secs(180))
         .redirect(reqwest::redirect::Policy::none())

@@ -51,6 +51,56 @@ pub enum Outcome {
     Retry,
 }
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    Page,
+    Form,
+    Wait,
+    Response,
+    Fields,
+    FileResponse,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Reason {
+    Ok,
+    Http,
+    Empty,
+    Html,
+    InvalidJson,
+    Schema,
+    Connection,
+    Dns,
+    Tls,
+    Cancelled,
+    Closed,
+    NoResponse,
+    NotSent,
+    Submit,
+    Declined,
+    Identity,
+    Unexpected,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+pub struct ProviderDetail {
+    phase: Phase,
+    reason: Reason,
+    status: Option<u16>,
+    pub elapsed: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Context {
+    pub batch: u64,
+    pub item: usize,
+    pub total: usize,
+    pub attempt: u8,
+    pub provider: ProviderDetail,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Event {
@@ -60,6 +110,8 @@ pub struct Event {
     outcome: Outcome,
     elapsed_ms: u64,
     code: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    context: Option<Context>,
 }
 pub struct Journal {
     directory: Option<PathBuf>,
@@ -86,6 +138,17 @@ impl Journal {
             .map_err(|_| "Ошибка доступа к журналу.".into())
     }
     pub fn log(&self, operation: Operation, outcome: Outcome, elapsed_ms: u64, code: Option<u16>) {
+        self.log_detail(operation, outcome, elapsed_ms, code, None);
+    }
+
+    pub fn log_detail(
+        &self,
+        operation: Operation,
+        outcome: Outcome,
+        elapsed_ms: u64,
+        code: Option<u16>,
+        context: Option<Context>,
+    ) {
         let event = Event {
             time: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -96,6 +159,7 @@ impl Journal {
             outcome,
             elapsed_ms,
             code,
+            context,
         };
         let _ = self.access(|dir| {
             let path = dir.join(FILE);
@@ -169,6 +233,13 @@ pub fn open_logs(journal: State<'_, Journal>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn provider_context_does_not_log_untrusted_fields_or_labels() {
+        let v = serde_json::json!({"phase":"response","reason":"html","elapsed":10,"status":200,"token":"secret"});
+        let parsed: ProviderDetail = serde_json::from_value(v).unwrap();
+        assert!(!serde_json::to_string(&parsed).unwrap().contains("secret"));
+        assert!(serde_json::from_str::<Reason>("\"token=secret\"").is_err());
+    }
     #[test]
     fn bounded_rotating_journal_ignores_partial_lines() {
         let dir = tempfile::tempdir().unwrap();

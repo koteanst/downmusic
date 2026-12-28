@@ -2,6 +2,33 @@ import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { names, type Operation, type Outcome } from "./commands";
 
+const phases: Record<string, string> = {
+  page: "Загрузка страницы",
+  form: "Ожидание формы",
+  wait: "Отправка запроса",
+  response: "Ответ на поиск",
+  fields: "Проверка формы файла",
+  file_response: "Ответ на запрос файла",
+};
+const details: Record<string, string> = {
+  ok: "Данные получены",
+  http: "Ответ сервера",
+  empty: "Пустой ответ",
+  html: "HTML вместо данных",
+  invalid_json: "Некорректный JSON",
+  schema: "Неожиданная структура данных",
+  connection: "Сетевой сбой",
+  dns: "Сеть или DNS недоступны",
+  tls: "Ошибка TLS",
+  cancelled: "Остановлено",
+  closed: "Окно закрыто",
+  no_response: "Запрос отправлен, ответа нет",
+  not_sent: "Запрос не отправлен",
+  submit: "Ошибка отправки",
+  declined: "Запрос отклонён",
+  identity: "Не совпал ID",
+  unexpected: "Этап не завершён",
+};
 type Row = {
   time: number;
   version: string;
@@ -9,8 +36,21 @@ type Row = {
   outcome: Outcome;
   elapsedMs: number;
   code: number | null;
+  context?: {
+    batch: number;
+    item: number;
+    total: number;
+    attempt: number;
+    provider: { phase: string; reason: string; status?: number | null };
+  };
 };
-const labels = { start: "Начало", success: "Готово", retry: "Повтор", failed: "Ошибка", partial: "Частично" };
+const labels = {
+  start: "Начало",
+  success: "Готово",
+  retry: "Повтор",
+  failed: "Ошибка",
+  partial: "Частично",
+};
 const reasons: Record<number, string> = {
   1000: "Браузер не найден",
   1001: "Запуск браузера",
@@ -35,6 +75,27 @@ const reasons: Record<number, string> = {
   1101: "Авторизация",
   1102: "Сетевое соединение",
 };
+function outcome(row: Row) {
+  return row.context && row.outcome === "success"
+    ? "Этап пройден"
+    : labels[row.outcome];
+}
+
+function describe(row: Row) {
+  const c = row.context;
+  if (!c) return "";
+  const p = c.provider;
+  return [
+    "Запуск " + c.batch,
+    "трек " + c.item + "/" + c.total,
+    "попытка " + c.attempt,
+    phases[p.phase],
+    details[p.reason],
+    p.status ? "HTTP " + p.status : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 export function Journal() {
   const [rows, setRows] = useState<Row[]>([]);
   const [errors, setErrors] = useState(false);
@@ -53,19 +114,57 @@ export function Journal() {
     const timer = setInterval(() => void load(), 4000);
     return () => clearInterval(timer);
   }, []);
-  const visible = rows.filter((r) => !errors || !["start", "success"].includes(r.outcome));
+  const visible = rows.filter(
+    (r) => !errors || !["start", "success"].includes(r.outcome),
+  );
   return (
     <section className="panel workspace-panel">
       <h2>Журнал событий</h2>
       <small>
-        Последние 500 событий на этом устройстве. В журнале нет запросов, ссылок, путей и токенов.
+        Последние 500 событий на этом устройстве. В журнале нет запросов,
+        ссылок, путей и токенов.
       </small>
       <div className="control-row">
         <button aria-pressed={errors} onClick={() => setErrors(!errors)}>
           Ошибки и повторы
         </button>
         <button onClick={() => void load()}>Обновить</button>
-        <button onClick={() => void invoke("open_logs").catch((e) => setMessage(String(e)))}>
+        <button
+          disabled={!visible.length}
+          onClick={() => {
+            const text = visible
+              .map((r) =>
+                [
+                  new Date(r.time).toISOString(),
+                  "v" + r.version,
+                  names[r.operation],
+                  outcome(r),
+                  r.elapsedMs + " мс",
+                  r.code ? "[" + r.code + "]" : "",
+                  describe(r),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              )
+              .join("\n");
+            if (!navigator.clipboard) {
+              setMessage("Буфер обмена недоступен. Откройте папку журнала.");
+              return;
+            }
+            void navigator.clipboard.writeText(text).then(
+              () => setMessage("События скопированы."),
+              () =>
+                setMessage("Не удалось скопировать. Откройте папку журнала."),
+            );
+          }}
+        >
+          Скопировать события
+        </button>
+        <button
+          onClick={() =>
+            void invoke("open_logs").catch((e) => setMessage(String(e)))
+          }
+        >
           Открыть папку
         </button>
         {confirm ? (
@@ -90,7 +189,9 @@ export function Journal() {
       </div>
       {message && <small role="alert">{message}</small>}
       {!visible.length ? (
-        <p className="empty">{errors ? "Ошибок и повторов нет" : "Нет событий"}</p>
+        <p className="empty">
+          {errors ? "Ошибок и повторов нет" : "Нет событий"}
+        </p>
       ) : (
         <div className="result-table journal">
           <table>
@@ -113,7 +214,9 @@ export function Journal() {
                     {names[row.operation] ?? row.operation}
                     <small>v{row.version}</small>
                   </td>
-                  <td className={row.outcome === "failed" ? "failure" : ""}>{labels[row.outcome]}</td>
+                  <td className={row.outcome === "failed" ? "failure" : ""}>
+                    {outcome(row)}
+                  </td>
                   <td>{row.outcome === "start" ? "—" : row.elapsedMs}</td>
                   <td>
                     {row.code
@@ -121,6 +224,7 @@ export function Journal() {
                         ? row.code + " · " + reasons[row.code]
                         : "HTTP " + row.code
                       : "—"}
+                    {row.context && <small>{describe(row)}</small>}
                   </td>
                 </tr>
               ))}
